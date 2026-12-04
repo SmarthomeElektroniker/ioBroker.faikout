@@ -296,7 +296,15 @@ guide exists in [English](docs/en/README.md) and [German](docs/de/README.md).
 	### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
-- (@GermanBluefox) The port of the own MQTT broker is reported to js-controller 8, which warns when a port is used twice
+- js-controller 8 (#22): the TCP port of the own MQTT broker (setting `port`, default 1888) is reported to
+  js-controller once the broker listens (`common.declareUsedResources`). js-controller lists it per host and warns when a
+  port is used twice. Nothing is reported in the mode "external broker" (the adapter is only a client there); older
+  js-controller versions are not affected. Contributed by GermanBluefox, thanks!
+- Repository checker (#21): all timers in `main.js` and `lib/` now use the adapter's `setTimeout()`/`clearTimeout()`, so
+  js-controller clears them when the instance stops (S5005). Only the 1.5 s emergency stop of the own broker's shutdown
+  deliberately keeps Node's timer (`node:timers`), because the adapter refuses new timers while it is stopping.
+  The news of 1.2.5 and 1.2.6, which were never published on npm, were removed from `io-package.json` (W2004); their
+  changes are part of 1.2.7 and stay listed below.
 
 ### 1.2.8 (2026-12-04)
 - New data point `surplus.enabled` (instance level, default `true`): switches the solar surplus on or off for all

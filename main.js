@@ -246,6 +246,7 @@ class Faikout extends utils.Adapter {
                 clientId: this.config.externClientId || brokerextern.standardClientId(this.instance),
                 praefix: this.config.externPraefix,
                 log: this.log,
+                timer: this,
                 onMessage,
                 // Verbindung zum Broker da/weg -> info.connection nachfuehren. Ist sie weg, erfaehrt der
                 // Adapter nichts mehr von den Modulen (auch deren Abmeldung nicht): <Geraet>.info.up
@@ -1627,18 +1628,21 @@ class Faikout extends utils.Adapter {
                 }
                 case 'brokerTesten': {
                     // Werte aus dem (ungespeicherten) Formular; zum Passwort siehe brokerextern.testPasswort()
-                    const r = await brokerextern.testen({
-                        host: feldWert(msg.host),
-                        port: Number(feldWert(msg.port)) || undefined,
-                        tls: msg.tls === true || msg.tls === 'true',
-                        user: feldWert(msg.user),
-                        pass: brokerextern.testPasswort(
-                            feldWert(msg.pass),
-                            msg.passUnveraendert,
-                            this.config.externPass,
-                        ),
-                        clientId: feldWert(msg.clientId) || brokerextern.standardClientId(this.instance),
-                    });
+                    const r = await brokerextern.testen(
+                        {
+                            host: feldWert(msg.host),
+                            port: Number(feldWert(msg.port)) || undefined,
+                            tls: msg.tls === true || msg.tls === 'true',
+                            user: feldWert(msg.user),
+                            pass: brokerextern.testPasswort(
+                                feldWert(msg.pass),
+                                msg.passUnveraendert,
+                                this.config.externPass,
+                            ),
+                            clientId: feldWert(msg.clientId) || brokerextern.standardClientId(this.instance),
+                        },
+                        { timer: this },
+                    );
                     return antworten(r);
                 }
                 case 'mqtthostWert': {
