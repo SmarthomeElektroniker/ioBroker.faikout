@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "faikout",
-    "version": "1.2.8",
+    "version": "1.2.9",
     "titleLang": {
       "en": "Faikout",
       "de": "Faikout",
@@ -75,6 +75,19 @@
       }
     ],
     "news": {
+      "1.2.9": {
+        "en": "The port of the own MQTT broker is reported to js-controller 8, which lists it per host and warns when a port is used twice (thanks GermanBluefox, #22). Timers now use the adapter's setTimeout/clearTimeout and are cleared on stop (repository checker, #21)",
+        "de": "Der Port des eigenen MQTT-Brokers wird an den js-controller 8 gemeldet, der ihn je Host auflistet und bei doppelt belegtem Port warnt (danke GermanBluefox, #22). Zeitgeber laufen jetzt über setTimeout/clearTimeout des Adapters und werden beim Beenden abgeräumt (Repository-Checker, #21)",
+        "ru": "Порт собственного MQTT-брокера сообщается js-controller 8, который показывает его для каждого хоста и предупреждает, если порт используется дважды (спасибо GermanBluefox, #22). Таймеры теперь используют setTimeout/clearTimeout адаптера и очищаются при остановке (repository checker, #21)",
+        "pt": "A porta do próprio broker MQTT é comunicada ao js-controller 8, que a lista por anfitrião e avisa quando uma porta é usada duas vezes (obrigado GermanBluefox, #22). Os temporizadores usam agora setTimeout/clearTimeout do adaptador e são limpos ao parar (repository checker, #21)",
+        "nl": "De poort van de eigen MQTT-broker wordt aan js-controller 8 gemeld, die hem per host toont en waarschuwt als een poort dubbel in gebruik is (dank aan GermanBluefox, #22). Timers gebruiken nu setTimeout/clearTimeout van de adapter en worden bij het stoppen opgeruimd (repository checker, #21)",
+        "fr": "Le port du broker MQTT intégré est signalé à js-controller 8, qui le liste par hôte et avertit lorsqu'un port est utilisé deux fois (merci GermanBluefox, #22). Les minuteries utilisent désormais setTimeout/clearTimeout de l'adaptateur et sont nettoyées à l'arrêt (repository checker, #21)",
+        "it": "La porta del broker MQTT integrato viene comunicata a js-controller 8, che la elenca per host e avvisa quando una porta è usata due volte (grazie GermanBluefox, #22). I timer ora usano setTimeout/clearTimeout dell'adattatore e vengono rimossi all'arresto (repository checker, #21)",
+        "es": "El puerto del broker MQTT propio se comunica a js-controller 8, que lo muestra por host y avisa cuando un puerto se usa dos veces (gracias GermanBluefox, #22). Los temporizadores usan ahora setTimeout/clearTimeout del adaptador y se eliminan al detenerse (repository checker, #21)",
+        "pl": "Port własnego brokera MQTT jest zgłaszany do js-controller 8, który wyświetla go dla każdego hosta i ostrzega, gdy port jest używany dwukrotnie (dzięki GermanBluefox, #22). Timery korzystają teraz z setTimeout/clearTimeout adaptera i są usuwane przy zatrzymaniu (repository checker, #21)",
+        "uk": "Порт власного MQTT-брокера повідомляється js-controller 8, який показує його для кожного хоста й попереджає, якщо порт використовується двічі (дякую GermanBluefox, #22). Таймери тепер використовують setTimeout/clearTimeout адаптера й очищаються під час зупинки (repository checker, #21)",
+        "zh-cn": "自带 MQTT 代理的端口会报告给 js-controller 8，后者按主机列出端口，并在端口被重复使用时发出警告（感谢 GermanBluefox，#22）。定时器现在使用适配器的 setTimeout/clearTimeout，并在停止时清除（repository checker，#21）"
+      },
       "1.2.8": {
         "en": "New data point “surplus.enabled” (instance level, default true): switches the solar surplus on or off for all units at runtime – from a script, a VIS button or the object list, without restarting and without touching the settings. Useful when another consumer (e.g. a wallbox) should get the PV surplus. “false” works like pausing every unit; the per-unit switch stays as it is.",
         "de": "Neuer Datenpunkt „surplus.enabled“ (instanzweit, Standard true): schaltet den Solarüberschuss für alle Anlagen im laufenden Betrieb ein oder aus – per Skript, VIS-Taste oder Objektliste, ohne Neustart und ohne die Einstellungen anzufassen. Praktisch, wenn ein anderer Verbraucher (z. B. eine Wallbox) den PV-Überschuss bekommen soll. „false“ wirkt wie Pausieren jeder Anlage; der Schalter je Anlage bleibt, wie er ist.",

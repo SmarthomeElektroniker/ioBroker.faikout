@@ -295,7 +295,7 @@ guide exists in [English](docs/en/README.md) and [German](docs/de/README.md).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 1.2.9 (2026-12-04)
 - js-controller 8 (#22): the TCP port of the own MQTT broker (setting `port`, default 1888) is reported to
   js-controller once the broker listens (`common.declareUsedResources`). js-controller lists it per host and warns when a
   port is used twice. Nothing is reported in the mode "external broker" (the adapter is only a client there); older
