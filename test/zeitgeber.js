@@ -56,7 +56,7 @@ describe('Zeitgeber des Adapters in lib/ (Repository-Checker S5005, Issue #21)',
         clearTimeout(h3);
     });
 
-    it('warten(): erfuellt nach der Zeit, beim Beenden des Adapters sofort', async () => {
+    it('warten(): erfuellt nach der Zeit, beim Beenden des Adapters lehnt es sofort ab', async () => {
         const a = adapterZeit();
         const t0 = Date.now();
         await warten(a, 20);
@@ -64,8 +64,53 @@ describe('Zeitgeber des Adapters in lib/ (Repository-Checker S5005, Issue #21)',
         expect(a.gestellt.map(g => g.ms)).to.deep.equal([20]);
         a.beendet = true;
         const t1 = Date.now();
-        await warten(a, 60000);
+        let fehler = null;
+        await warten(a, 60000).catch(e => (fehler = e));
+        expect(fehler).to.be.an('error');
         expect(Date.now() - t1).to.be.below(1000);
+    });
+
+    it('einrichtungStand: beim Beenden des Adapters bricht das Warten ab statt ohne Pause zu kreisen', async () => {
+        const o = require('../lib/oberflaeche');
+        const a = Object.assign(adapterZeit(), {
+            namespace: 'faikout.0',
+            config: {},
+            geraete: new Map(),
+            startZeit: Date.now(),
+            getForeignObjectAsync: async () => null,
+            getObjectAsync: async () => null,
+        });
+        a.beendet = true;
+        let versuche = 0;
+        const zaehlend = Object.assign(Object.create(a), {
+            setTimeout: (fn, ms) => {
+                versuche++;
+                return a.setTimeout(fn, ms);
+            },
+            clearTimeout: h => a.clearTimeout(h),
+        });
+        const t0 = Date.now();
+        let fehler = null;
+        await o.einrichtungStandHtml(zaehlend).catch(e => (fehler = e));
+        expect(Date.now() - t0).to.be.below(1000);
+        expect(versuche).to.equal(1);
+        expect(fehler).to.be.an('error').with.property('message', 'adapter is stopping');
+    });
+
+    it('seiteHolen: ohne Zeitgeber (Adapter beendet sich) keine Anfrage ohne Zeitlimit', async () => {
+        const d = require('../lib/discovery');
+        const a = adapterZeit();
+        a.beendet = true;
+        let angefragt = 0;
+        const r = await d.seiteHolen('192.0.2.1', {
+            timer: a,
+            request: () => {
+                angefragt++;
+                return { on() {}, setTimeout() {}, end() {}, destroy() {} };
+            },
+        });
+        expect(r).to.deep.equal({ ok: false, fehler: 'timeout' });
+        expect(angefragt).to.equal(0);
     });
 
     it('wertLesen: wartet ueber den Zeitgeber des Adapters und raeumt ihn ab', async () => {
@@ -94,6 +139,22 @@ describe('Zeitgeber des Adapters in lib/ (Repository-Checker S5005, Issue #21)',
         expect(a.geloescht).to.have.length(1);
         a.beendet = true;
         expect((await testen({ host: 'h' }, { mqtt: still, zeitlimitMs: 60000, timer: a })).art).to.equal('zeit');
+    });
+
+    it('ExternerBroker: verweigert der Adapter den Wiederholungs-Zeitgeber, gibt es keinen neuen Versuch und keinen Absturz', () => {
+        const a = adapterZeit();
+        a.beendet = true;
+        const b = new ExternerBroker({
+            host: 'h',
+            log: { warn() {}, info() {}, debug() {} },
+            onMessage() {},
+            timer: a,
+        });
+        let verbunden = 0;
+        b.verbinden = () => verbunden++;
+        b.spaeterNeuVerbinden({ removeAllListeners() {}, end() {} });
+        expect(b.neuTimer).to.equal(undefined);
+        expect(verbunden).to.equal(0);
     });
 
     it('ExternerBroker: der Wiederholungs-Zeitgeber kommt vom Adapter und wird bei stop() abgeraeumt', async () => {

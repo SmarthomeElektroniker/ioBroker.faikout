@@ -489,6 +489,7 @@ describe('Oberflaeche: Modul-Einstellungen lesen, pruefen, schreiben, wiederhers
         a.getObjectAsync = async id => JSON.parse(JSON.stringify(a.objekte[id] || null));
         a.extendObject = async (id, o) => Object.assign(a.objekte[id].native, o.native);
         a.setTimeout = f => f(); // keine echten Wartezeiten
+        a.clearTimeout = () => {};
         a.veroeffentlicht = [];
         a.erreichbar = true;
         a.uebernimmt = true;
