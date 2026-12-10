@@ -5,9 +5,11 @@
  *
  * `info.up` (Modul am Broker) und `info.online` (Klimaanlage am Modul) haben die veraltete Rolle
  * `indicator.reachable`. Dazu kommen `info.unreachable` und `info.acUnreachable` mit der Rolle
- * `indicator.maintenance.unreach`, deren Wert IMMER die Umkehrung ist - bei jeder Meldung, beim
- * letzten Willen des Moduls, bei Trennung vom externen Broker, beim Start (auch nach dem Update,
- * bevor sich ein Modul meldet) und beim Beenden. Die alten Datenpunkte bleiben unveraendert.
+ * `indicator.maintenance.unreach`: unreachable = !up, acUnreachable = !(up && online) (Review 1.2.10:
+ * der Type-Detector nimmt beim Einstieg ueber den Kanal control acUnreachable, der muss deshalb auch ein
+ * totes Modul anzeigen). Nachgefuehrt bei jeder Meldung, beim letzten Willen des Moduls, bei Trennung
+ * vom externen Broker, beim Start (auch nach dem Update, bevor sich ein Modul meldet) und beim Beenden -
+ * beim eigenen wie beim externen Broker. Die alten Datenpunkte bleiben unveraendert.
  * Alles gegen Attrappen - nie gegen echte Module.
  */
 
@@ -15,6 +17,7 @@ const { expect } = require('chai');
 const proxyquire = require('proxyquire').noCallThru();
 const felder = require('../lib/fields');
 const namen = require('../lib/namen');
+const sim = require('./sim/simulator');
 
 /** Ersatz fuer die Adapterklasse des js-controllers (Objekte und Werte im Speicher). */
 class Attrappe {
@@ -104,6 +107,31 @@ describe('Erreichbarkeit fuer den Type-Detector (Issue #23)', () => {
             expect(felder.UNERREICHBAR).to.eql({ online: 'acUnreachable', up: 'unreachable' });
         });
 
+        it('unerreichbarWerte: unreachable = !up, acUnreachable = !(up && online); unbekannt = kein Eintrag', () => {
+            const w = felder.unerreichbarWerte;
+            expect(w(true, true)).to.eql({ unreachable: false, acUnreachable: false });
+            expect(w(true, false)).to.eql({ unreachable: false, acUnreachable: true });
+            // Modul weg: online behaelt seinen letzten Wert, acUnreachable ist trotzdem true
+            expect(w(false, true)).to.eql({ unreachable: true, acUnreachable: true });
+            expect(w(false, false)).to.eql({ unreachable: true, acUnreachable: true });
+            expect(w(false, undefined)).to.eql({ unreachable: true, acUnreachable: true });
+            expect(w(undefined, true)).to.eql({ acUnreachable: false });
+            expect(w(undefined, false)).to.eql({ acUnreachable: true });
+            expect(w(undefined, undefined)).to.eql({});
+            expect(w(true, undefined)).to.eql({ unreachable: false });
+        });
+
+        it('Namen: acUnreachable heisst "Modul oder Klimaanlage nicht erreichbar"', () => {
+            const n = namen.vollerName(felder.FELDER.acUnreachable.name);
+            expect(n.en).to.equal('Module or air conditioner not reachable');
+            expect(n.de).to.equal('Modul oder Klimaanlage nicht erreichbar');
+            expect(Object.keys(n)).to.have.length(11);
+            for (const [l, t] of Object.entries(n)) {
+                expect(t, l).to.be.a('string').and.not.equal('');
+            }
+            expect(new Set(Object.values(n)).size, 'je Sprache uebersetzt').to.be.greaterThan(9);
+        });
+
         it('jede Rolle indicator.reachable hat genau einen Begleiter', () => {
             const reachable = Object.entries(felder.FELDER)
                 .filter(([, d]) => d.role === 'indicator.reachable')
@@ -148,11 +176,17 @@ describe('Erreichbarkeit fuer den Type-Detector (Issue #23)', () => {
             expect(a.wert('Daikin_1OG.info.acUnreachable')).to.equal(true);
             expect(a.wert('Daikin_1OG.info.unreachable')).to.equal(false);
 
-            // letzter Wille des Moduls
+            // wieder da, dann letzter Wille des Moduls: online behaelt true, acUnreachable wird trotzdem true
+            // (Review 1.2.10: der Type-Detector nimmt beim Einstieg ueber control diesen Datenpunkt)
+            a.onMqtt('state/Daikin 1OG', meldung());
+            await warte();
+            expect(a.wert('Daikin_1OG.info.acUnreachable')).to.equal(false);
             a.onMqtt('state/Daikin 1OG', Buffer.from('{"up":false,"reason":"LWT"}'));
             await warte();
             expect(a.wert('Daikin_1OG.info.up')).to.equal(false);
             expect(a.wert('Daikin_1OG.info.unreachable')).to.equal(true);
+            expect(a.wert('Daikin_1OG.info.online')).to.equal(true);
+            expect(a.wert('Daikin_1OG.info.acUnreachable')).to.equal(true);
 
             // wieder da
             a.onMqtt('state/Daikin 1OG', meldung());
@@ -185,6 +219,29 @@ describe('Erreichbarkeit fuer den Type-Detector (Issue #23)', () => {
             expect(einmal).to.equal(false);
             expect(b.wert('Sim.info.up')).to.equal(false);
             expect(b.wert('Sim.info.unreachable')).to.equal(true);
+            expect(b.wert('Sim.info.acUnreachable')).to.equal(true);
+
+            // Variante 1b: die Trennung kommt zwischen online und acUnreachable dazwischen
+            const d = neuerAdapter();
+            const lesenD = d.getObjectAsync.bind(d);
+            let einmalD = true;
+            d.getObjectAsync = async id => {
+                const o = await lesenD(id);
+                if (einmalD && id === 'Sim.info.acUnreachable') {
+                    einmalD = false;
+                    await d.moduleGetrenntMelden();
+                }
+                return o;
+            };
+            d.wlanStufeAktualisieren = async () => {};
+            // up zuerst, online danach in derselben Meldung
+            d.onMqtt('state/Sim', Buffer.from(JSON.stringify({ up: true, power: true, online: true })));
+            await warte();
+            expect(einmalD).to.equal(false);
+            expect(d.wert('Sim.info.up')).to.equal(false);
+            expect(d.wert('Sim.info.online')).to.equal(true);
+            expect(d.wert('Sim.info.unreachable')).to.equal(true);
+            expect(d.wert('Sim.info.acUnreachable')).to.equal(true);
 
             // Variante 2: die Trennung kommt waehrend der restlichen Felder derselben Meldung
             const c = neuerAdapter();
@@ -203,6 +260,71 @@ describe('Erreichbarkeit fuer den Type-Detector (Issue #23)', () => {
             await warte();
             expect(zweimal).to.equal(false);
             expect(c.wert('Sim.info.up')).to.equal(!c.wert('Sim.info.unreachable'));
+            expect(c.wert('Sim.info.acUnreachable')).to.equal(!(c.wert('Sim.info.up') && c.wert('Sim.info.online')));
+        });
+
+        it('Trennung im await des Begleiters: der Schreib-Zwischenspeicher verwirft den Ruecksetzer nicht (S1)', async () => {
+            const a = neuerAdapter();
+            a.wlanStufeAktualisieren = async () => {};
+            a.onMqtt('state/Sim', meldung());
+            await warte();
+            a.onMqtt('state/Sim', Buffer.from('{"up":false}'));
+            await warte();
+            expect(a.wert('Sim.info.unreachable')).to.equal(true);
+            // Modul wieder da; waehrend unreachable=false geschrieben wird, trennt der Broker
+            const setzen = a.setState.bind(a);
+            let einmal = true;
+            a.setState = async (id, w) => {
+                await setzen(id, w);
+                if (einmal && id === 'Sim.info.unreachable' && w.val === false) {
+                    einmal = false;
+                    await a.moduleGetrenntMelden();
+                }
+            };
+            a.onMqtt('state/Sim', meldung());
+            await warte();
+            expect(einmal).to.equal(false);
+            expect(a.wert('Sim.info.up')).to.equal(false);
+            expect(a.wert('Sim.info.unreachable')).to.equal(true);
+            expect(a.wert('Sim.info.acUnreachable')).to.equal(true);
+        });
+
+        it('online aus frueherem Lauf, in diesem Lauf nie gemeldet: nur EIN Lesezugriff (K2)', async () => {
+            const a = neuerAdapter();
+            altesObjekt(a, 'Sim.info.online', 'online');
+            a.werte.set('Sim.info.online', { val: true, ack: true });
+            const lesen = a.getStateAsync.bind(a);
+            let gelesen = 0;
+            a.getStateAsync = async id => {
+                if (id === 'Sim.info.online') {
+                    gelesen++;
+                }
+                return lesen(id);
+            };
+            for (let i = 0; i < 4; i++) {
+                a.onMqtt('state/Sim', Buffer.from(JSON.stringify({ up: true, id: 'AABBCCDDEEFF' })));
+                await warte();
+            }
+            expect(gelesen).to.equal(1);
+            expect(a.wert('Sim.info.acUnreachable')).to.equal(false);
+            // eine echte Meldung von online wird trotz des gemerkten gleichen Werts geschrieben
+            a.werte.delete('Sim.info.online');
+            a.onMqtt('state/Sim/status', Buffer.from(JSON.stringify({ online: true, power: false, mode: 'H' })));
+            await warte();
+            expect(a.wert('Sim.info.online')).to.equal(true);
+            a.onMqtt('state/Sim', Buffer.from('{"up":false}'));
+            await warte();
+            expect(a.wert('Sim.info.acUnreachable')).to.equal(true);
+            expect(gelesen).to.equal(1);
+        });
+
+        it('beim Beenden werden keine Meldungen mehr uebernommen (K3)', async () => {
+            const a = neuerAdapter();
+            a.stopping = true;
+            a.onMqtt('state/Sim', meldung());
+            await warte();
+            expect(a.werte.has('Sim.info.up')).to.equal(false);
+            expect(a.geraete.size).to.equal(0);
         });
 
         it('ein gleichnamiges Feld einer kuenftigen Firmware ueberschreibt die Umkehrung nicht', async () => {
@@ -222,6 +344,37 @@ describe('Erreichbarkeit fuer den Type-Detector (Issue #23)', () => {
             expect(a.wert('Sim.info.online')).to.equal(false);
             expect(a.wert('Sim.info.acUnreachable')).to.equal(true);
             expect(a.wert('Sim.info.unreachable')).to.equal(false);
+            a.onMqtt('state/Sim/status', Buffer.from(JSON.stringify({ online: true, power: false, mode: 'H' })));
+            await warte();
+            expect(a.wert('Sim.info.acUnreachable')).to.equal(false);
+            // letzter Wille (nur up): acUnreachable wird mitgezogen, online bleibt
+            a.onMqtt('state/Sim', Buffer.from('{"up":false}'));
+            await warte();
+            expect(a.wert('Sim.info.online')).to.equal(true);
+            expect(a.wert('Sim.info.acUnreachable')).to.equal(true);
+        });
+
+        it('Modul ohne online: eine Meldung von up sieht nicht jedes Mal nach acUnreachable nach', async () => {
+            const a = neuerAdapter();
+            const gelesen = [];
+            const lesen = a.getObjectAsync.bind(a);
+            a.getObjectAsync = async id => {
+                gelesen.push(id);
+                return lesen(id);
+            };
+            a.onMqtt('state/Sim', Buffer.from(JSON.stringify({ up: true, id: 'AABBCCDDEEFF' })));
+            await warte();
+            a.onMqtt('state/Sim', Buffer.from(JSON.stringify({ up: true, id: 'AABBCCDDEEFF' })));
+            await warte();
+            expect(a.objekte.has('Sim.info.acUnreachable')).to.equal(false);
+            expect(gelesen.filter(id => id === 'Sim.info.acUnreachable')).to.have.length(1);
+            // kommt online spaeter doch, entsteht der Begleiter - mit up im Blick
+            a.onMqtt('state/Sim/status', Buffer.from(JSON.stringify({ online: true, power: false, mode: 'H' })));
+            await warte();
+            expect(a.wert('Sim.info.acUnreachable')).to.equal(false);
+            a.onMqtt('state/Sim', Buffer.from('{"up":false}'));
+            await warte();
+            expect(a.wert('Sim.info.acUnreachable')).to.equal(true);
         });
 
         it('Start nach dem Update: Begleiter zum gespeicherten Wert anlegen bzw. angleichen', async () => {
@@ -245,6 +398,23 @@ describe('Erreichbarkeit fuer den Type-Detector (Issue #23)', () => {
             // nie gemeldet: kein Wert, kein Begleiter
             a.objekte.set('Nie', { type: 'device', common: { name: 'Nie' }, native: {} });
             altesObjekt(a, 'Nie.info.up', 'up');
+            // Modul weg, online mit altem Wert true, acUnreachable nach der alten Bedeutung (!online) false
+            a.objekte.set('Tot', { type: 'device', common: { name: 'Tot' }, native: {} });
+            for (const f of ['up', 'online', 'unreachable', 'acUnreachable']) {
+                a.objekte.set(`Tot.info.${f}`, {
+                    type: 'state',
+                    common: {
+                        name: namen.vollerName(felder.FELDER[f].name),
+                        type: 'boolean',
+                        role: felder.FELDER[f].role,
+                    },
+                    native: { feld: f },
+                });
+            }
+            a.werte.set('Tot.info.up', { val: false, ack: true });
+            a.werte.set('Tot.info.online', { val: true, ack: true });
+            a.werte.set('Tot.info.unreachable', { val: true, ack: true });
+            a.werte.set('Tot.info.acUnreachable', { val: false, ack: true });
 
             await a.objekteAbgleichen();
             expect(a.objekte.get('Alt.info.unreachable').common.role).to.equal('indicator.maintenance.unreach');
@@ -252,6 +422,9 @@ describe('Erreichbarkeit fuer den Type-Detector (Issue #23)', () => {
             expect(a.wert('Alt.info.acUnreachable')).to.equal(true);
             expect(a.wert('B.info.unreachable')).to.equal(true);
             expect(a.objekte.has('Nie.info.unreachable')).to.equal(false);
+            expect(a.wert('Tot.info.unreachable')).to.equal(true);
+            expect(a.wert('Tot.info.acUnreachable')).to.equal(true);
+            expect(a.objekte.has('B.info.acUnreachable')).to.equal(false);
             expect(a.infos.some(t => /2 state\(s\) with role "indicator\.maintenance\.unreach"/.test(t))).to.equal(
                 true,
             );
@@ -271,6 +444,8 @@ describe('Erreichbarkeit fuer den Type-Detector (Issue #23)', () => {
             await a.moduleGetrenntMelden();
             expect(a.wert('Sim.info.up')).to.equal(false);
             expect(a.wert('Sim.info.unreachable')).to.equal(true);
+            expect(a.wert('Sim.info.online')).to.equal(true);
+            expect(a.wert('Sim.info.acUnreachable')).to.equal(true);
 
             // Geraet aus frueherem Lauf, dessen Datenpunkte geloescht wurden: kein Rumpf
             const b = neuerAdapter();
@@ -281,6 +456,142 @@ describe('Erreichbarkeit fuer den Type-Detector (Issue #23)', () => {
             await b.moduleGetrenntMelden();
             expect(b.objekte.has('Weg.info.unreachable')).to.equal(false);
             expect(b.objekte.has('Weg.info')).to.equal(false);
+        });
+
+        it('Startabgleich: ein Fehler bei einem Datenpunkt bricht den Abgleich der uebrigen nicht ab', async () => {
+            const a = neuerAdapter();
+            for (const id of ['A', 'B']) {
+                a.objekte.set(id, { type: 'device', common: { name: id }, native: {} });
+                altesObjekt(a, `${id}.info.up`, 'up');
+                a.werte.set(`${id}.info.up`, { val: true, ack: true });
+            }
+            const lesen = a.getStateAsync.bind(a);
+            a.getStateAsync = async id => {
+                if (id === 'A.info.up') {
+                    throw new Error('kaputt');
+                }
+                return lesen(id);
+            };
+            await a.objekteAbgleichen();
+            expect(a.objekte.has('A.info.unreachable')).to.equal(false);
+            expect(a.wert('B.info.unreachable')).to.equal(false);
+        });
+    });
+
+    describe('Start und Ende am eigenen Broker (Review 1.2.10)', () => {
+        /**
+         * Adapter mit eigenem Broker, dessen Broker nur mitschreibt (kein Port, keine Module).
+         *
+         * @param {string[]} ablauf  Mitschrift: 'start', 'stop'
+         * @returns {object} Adapter
+         */
+        const adapterIntern = ablauf => {
+            class MerkBroker {
+                async start() {
+                    ablauf.push('start');
+                }
+                async stop() {
+                    ablauf.push('stop');
+                }
+            }
+            const a = proxyquire('../main', {
+                '@iobroker/adapter-core': { Adapter: sim.Attrappe },
+                './lib/broker': { FaikoutBroker: MerkBroker },
+            })({});
+            Object.assign(a, {
+                instance: 0,
+                subscribeStates() {},
+                subscribeObjectsAsync: async () => {},
+                setInterval: () => null,
+                clearInterval() {},
+                clearTimeout() {},
+            });
+            a.verbrauchUmziehen = async () => {};
+            a.stundenTaktStarten = () => {};
+            a.config = { port: 1888 };
+            return a;
+        };
+        const zustand = (a, id, f) => {
+            a.objekte.set(`${id}.info.${f}`, {
+                type: 'state',
+                common: { name: namen.vollerName(felder.FELDER[f].name), type: 'boolean', role: felder.FELDER[f].role },
+                native: { feld: f },
+            });
+        };
+
+        it('Start: up aus dem letzten Lauf wird false, beide Begleiter true - vor dem Brokerstart', async () => {
+            const ablauf = [];
+            const a = adapterIntern(ablauf);
+            // Stand aus dem letzten Lauf (Modul jetzt ausgeschaltet): up true, Begleiter false
+            a.objekte.set('Aus', {
+                type: 'device',
+                common: { name: 'Aus' },
+                native: { wlan: 's3', wlanAn: 's3', wlanAus: false },
+            });
+            for (const f of ['up', 'online', 'unreachable', 'acUnreachable']) {
+                zustand(a, 'Aus', f);
+            }
+            a.werte.set('Aus.info.up', { val: true, ack: true });
+            a.werte.set('Aus.info.online', { val: true, ack: true });
+            a.werte.set('Aus.info.unreachable', { val: false, ack: true });
+            a.werte.set('Aus.info.acUnreachable', { val: false, ack: true });
+            // Stand einer Version vor Issue #23: Begleiter fehlen noch
+            a.objekte.set('Alt', { type: 'device', common: { name: 'Alt' }, native: {} });
+            zustand(a, 'Alt', 'up');
+            zustand(a, 'Alt', 'online');
+            a.werte.set('Alt.info.up', { val: true, ack: true });
+            a.werte.set('Alt.info.online', { val: true, ack: true });
+            // nie gemeldet: bekommt nichts
+            a.objekte.set('Nie', { type: 'device', common: { name: 'Nie' }, native: {} });
+            const setzen = a.setState.bind(a);
+            a.setState = async (id, w) => {
+                if (id === 'Aus.info.up') {
+                    ablauf.push(`up=${w.val}`);
+                }
+                return setzen(id, w);
+            };
+
+            await a.onReady();
+            expect(ablauf.indexOf('up=false')).to.be.within(0, ablauf.indexOf('start') - 1);
+            for (const id of ['Aus', 'Alt']) {
+                expect(a.wert(`${id}.info.up`), id).to.equal(false);
+                expect(a.wert(`${id}.info.online`), id).to.equal(true);
+                expect(a.wert(`${id}.info.unreachable`), id).to.equal(true);
+                expect(a.wert(`${id}.info.acUnreachable`), id).to.equal(true);
+            }
+            expect(a.objekte.get('Aus').native).to.include({ wlan: 'off', wlanAus: true });
+            expect(a.werte.has('Nie.info.up')).to.equal(false);
+            expect(a.objekte.has('Nie.info.unreachable')).to.equal(false);
+            // keine Regelung reagiert auf den Ruecksetzer (sie liest info.up nicht)
+            expect(a.zeilen.filter(z => z.stufe === 'warn' || z.stufe === 'error')).to.eql([]);
+
+            // das Modul meldet sich: wieder erreichbar
+            a.onMqtt('state/Aus', meldung());
+            await warte();
+            expect(a.wert('Aus.info.up')).to.equal(true);
+            expect(a.wert('Aus.info.unreachable')).to.equal(false);
+            expect(a.wert('Aus.info.acUnreachable')).to.equal(false);
+
+            // Beenden: nach dem Broker up false, beide Begleiter true
+            await new Promise(res => a.onUnload(res));
+            expect(ablauf.lastIndexOf('up=false')).to.be.greaterThan(ablauf.indexOf('stop'));
+            expect(a.wert('Aus.info.up')).to.equal(false);
+            expect(a.wert('Aus.info.unreachable')).to.equal(true);
+            expect(a.wert('Aus.info.acUnreachable')).to.equal(true);
+        });
+
+        it('Beenden: ein Fehler beim Abschalten des Brokers verhindert den Ruecksetzer nicht', async () => {
+            const a = adapterIntern([]);
+            await a.onReady();
+            a.onMqtt('state/Sim', meldung());
+            await warte();
+            expect(a.wert('Sim.info.up')).to.equal(true);
+            a.broker.stop = async () => {
+                throw new Error('kaputt');
+            };
+            await new Promise(res => a.onUnload(res));
+            expect(a.wert('Sim.info.up')).to.equal(false);
+            expect(a.wert('Sim.info.acUnreachable')).to.equal(true);
         });
     });
 });

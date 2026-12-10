@@ -51,10 +51,11 @@ Objects are grouped per device:
 - `<device>.status.*` — readings: temperatures, humidity, energy, power, compressor and fan speed
 - `<device>.info.*` — device diagnostics: IP, WiFi signal, uptime, firmware. Reachability: `up` (module
   connected to the broker) and `online` (air conditioner answers the module) keep their role
-  `indicator.reachable`; next to them `unreachable` and `acUnreachable` (role `indicator.maintenance.unreach`,
-  read-only) always hold the inverted value, as the type detector (vis, iot, Lovelace) expects. Whether a
-  device can be reached at all is `unreachable`; `acUnreachable` only covers the link between module and air
-  conditioner and, like `online`, keeps its last value while the module itself is gone.
+  `indicator.reachable`. Next to them, for the type detector (vis, iot, Lovelace), there are two read-only data
+  points with the role `indicator.maintenance.unreach`: `unreachable` = not `up` (module not reachable) and
+  `acUnreachable` = not (`up` and `online`) (module or air conditioner not reachable). Both are `true` as soon
+  as the module is gone, whichever of them a tool picks; `online` itself keeps its last value then. At adapter
+  start and stop `up` is set to `false` (and both data points to `true`) until the module reports again.
 
 ## Setup
 
@@ -303,10 +304,14 @@ guide exists in [English](docs/en/README.md) and [German](docs/de/README.md).
 ### **WORK IN PROGRESS**
 - Type detector (#23): next to `<device>.info.up` (module online) and `<device>.info.online` (air conditioner
   online), which keep their role `indicator.reachable`, there are two new read-only data points with the role
-  `indicator.maintenance.unreach`: `info.unreachable` and `info.acUnreachable`. They always hold the inverted
-  value - with every report of the module and its last will; in the mode "external broker" also when the connection
-  to the broker is lost and at start and stop. For existing devices they are created at the first start after the
-  update. Nothing is removed; scripts and vis views using `up`/`online` keep working.
+  `indicator.maintenance.unreach`: `info.unreachable` (module not reachable, = not `up`) and `info.acUnreachable`
+  (module or air conditioner not reachable, = not (`up` and `online`)). They follow every report of the module and
+  its last will, and the loss of the connection to an external broker. For existing devices they are created at the
+  first start after the update. Nothing is removed; scripts and vis views using `up`/`online` keep working.
+- `<device>.info.up` is now set to `false` at adapter start and stop also with the own MQTT broker (before: only
+  with an external broker). A module that was switched off while the adapter restarted no longer stays "online";
+  it becomes `true` again with the next report of the module. Scripts reacting to `up = false` or
+  `unreachable = true` therefore also fire at every adapter stop and restart.
 
 ### 1.2.9 (2026-12-04)
 - js-controller 8 (#22): the TCP port of the own MQTT broker (setting `port`, default 1888) is reported to

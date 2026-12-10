@@ -217,6 +217,12 @@ class Faikout extends utils.Adapter {
         await this.verbrauchUmziehen();
         // Vorabstand von 1.0.0: Datenpunkte der Regelung von regel.* nach regulation.* (lib/regel/umzug.js)
         await regelUmzug.umziehen(this);
+        // Start ohne Wissen ueber die Module - beim eigenen wie beim externen Broker: ein `up: true` aus
+        // dem letzten Lauf gilt erst wieder, wenn das Modul sich meldet. Sonst bliebe ein beim Start
+        // ausgeschaltetes Modul "erreichbar" (unreachable/acUnreachable false, Review 1.2.10). Vor dem
+        // Brokerstart, damit keine Meldung eines Moduls ueberschrieben wird, und vor dem Abgleich, damit
+        // neue Begleiter nicht erst false und gleich danach true werden (Pruefbefund K1).
+        await this.moduleGetrenntMelden(true);
         await this.objekteAbgleichen();
         // Geloeschte Objekte mitbekommen (Issue #6): sonst schreibt der Adapter weiter in einen
         // Zweig, den er fuer angelegt haelt - "State ... has no existing object".
@@ -262,9 +268,6 @@ class Faikout extends utils.Adapter {
                     this.verbindungPruefen();
                 },
             });
-            // Start ohne Wissen ueber die Module: ein `up: true` aus dem letzten Lauf gilt erst wieder,
-            // wenn das Modul sich meldet (am eigenen Broker besorgt das die Abmeldung der Module).
-            await this.moduleGetrenntMelden(true);
         } else {
             this.broker = new FaikoutBroker({
                 port: ziel.port,
@@ -418,11 +421,14 @@ class Faikout extends utils.Adapter {
     }
 
     /**
-     * Externer Broker: setzt `<Geraet>.info.up` auf false - bei Verbindungsverlust zum Broker, beim
-     * Start und beim Beenden. Am eigenen Broker meldet der Broker die Abmeldung eines Moduls selbst
-     * (dessen "letzter Wille" {"up":false}); haengt der Adapter als Client an einem fremden Broker und
-     * verliert die Verbindung, kaeme nichts mehr an und `up` bliebe true (Test Strang E).
-     * Die naechste Meldung des Moduls schreibt wieder true: der Schreib-Zwischenspeicher wird mitgefuehrt.
+     * Setzt `<Geraet>.info.up` auf false - beim Start und beim Beenden (eigener und externer Broker)
+     * und bei Verbindungsverlust zum externen Broker. Am eigenen Broker meldet der Broker die
+     * Abmeldung eines Moduls im Betrieb selbst (dessen "letzter Wille" {"up":false}); haengt der
+     * Adapter als Client an einem fremden Broker und verliert die Verbindung, kaeme nichts mehr an und
+     * `up` bliebe true (Test Strang E). Beim Start weiss der Adapter in beiden Faellen nichts ueber die
+     * Module: ein `up: true` aus dem letzten Lauf bliebe sonst stehen, solange ein Modul ausgeschaltet
+     * ist (Review 1.2.10). Die naechste Meldung des Moduls schreibt wieder true: der
+     * Schreib-Zwischenspeicher wird mitgefuehrt.
      *
      * @param {boolean} [ausObjekten]  auch Geraete aus frueheren Laeufen (beim Start ist this.geraete leer)
      */
@@ -448,9 +454,10 @@ class Faikout extends utils.Adapter {
             if (war !== true) {
                 continue; // nie gemeldet oder schon getrennt
             }
-            await this.setState(stateId, { val: false, ack: true });
+            // vor dem await vormerken (wie wertSchreiben): eine gleichzeitige Meldung sieht den Stand sofort
             this.geschrieben.set(stateId, { val: false, zeit: Date.now() });
-            // Umkehrung fuer den Type-Detector (Issue #23): info.unreachable = true
+            await this.setState(stateId, { val: false, ack: true });
+            // Begleiter fuer den Type-Detector (Issue #23): unreachable und acUnreachable = true
             await this.unerreichbarSetzen(id, 'up', false);
             // WLAN-Symbol der Geraetekarte (native.wlan) mitziehen
             if (g) {
@@ -462,71 +469,153 @@ class Faikout extends utils.Adapter {
     }
 
     /**
-     * Schreibt die Umkehrung eines Erreichbarkeits-Datenpunkts (Issue #23: up -> unreachable,
-     * online -> acUnreachable, Rolle indicator.maintenance.unreach) und legt sie an, wenn sie fehlt.
-     * Angelegt wird nur, solange der Ausgangsdatenpunkt selbst noch existiert - ein geloeschtes
-     * Geraet wird nicht als Rumpf wiederbelebt (Issue #6).
-     * Aufgerufen direkt nach jedem Schreiben von up/online (werteUebernehmen), bei der Trennung vom
-     * externen Broker und beim Beenden (moduleGetrenntMelden) und beim Start (unerreichbarAbgleichen).
+     * Schreibt die Begleiter fuer den Type-Detector (Issue #23, Rolle indicator.maintenance.unreach):
+     *  - `info.unreachable`   = !up                (Modul nicht am Broker)
+     *  - `info.acUnreachable` = !(up && online)    (Modul ODER Klimaanlage nicht erreichbar)
+     * `acUnreachable` haengt also auch an `up`: Der Type-Detector nimmt beim Einstieg ueber den Kanal
+     * `control` diesen Datenpunkt (erster Treffer in sortierter ID-Reihenfolge, Review 1.2.10); bei
+     * totem Modul muss er deshalb ebenfalls true sein - `online` behaelt dann seinen letzten Wert.
+     *
+     * Der Begleiter der Quelle wird angelegt, wenn er fehlt - aber nur, solange der Ausgangsdatenpunkt
+     * selbst noch existiert: ein geloeschtes Geraet wird nicht als Rumpf wiederbelebt (Issue #6).
+     * Bei quelle 'up' wird `acUnreachable` mitgezogen, sofern es `online` gibt.
+     * Aufgerufen direkt nach jedem Schreiben von up/online (werteUebernehmen), bei Start, Beenden und
+     * Trennung vom externen Broker (moduleGetrenntMelden) und beim Start (unerreichbarAbgleichen).
      *
      * @param {string} id          Objekt-ID des Geraets
      * @param {string} quelle      Feld mit Rolle indicator.reachable ('up' oder 'online')
      * @param {boolean} erreichbar Wert des Ausgangsdatenpunkts
-     * @returns {Promise<boolean>} true, wenn der Datenpunkt dabei neu angelegt wurde
+     * @returns {Promise<number>} Zahl der dabei neu angelegten Datenpunkte
      */
     async unerreichbarSetzen(id, quelle, erreichbar) {
-        const feld = felder.UNERREICHBAR[quelle];
-        const def = feld && felder.FELDER[feld];
-        if (!def || typeof erreichbar !== 'boolean') {
-            return false;
+        if (!felder.UNERREICHBAR[quelle] || typeof erreichbar !== 'boolean') {
+            return 0;
         }
-        const stateId = `${id}.${def.kanal}.${felder.objektId(feld)}`;
-        const q = felder.FELDER[quelle];
-        const quellId = `${id}.${q.kanal}.${felder.objektId(quelle)}`;
+        const ziele = [quelle];
+        if (quelle === 'up' && felder.UNERREICHBAR.online) {
+            ziele.push('online');
+        }
         const g = this.geraete.get(id);
-        let neu = false;
-        if (!g || !g.angelegt.has(stateId)) {
-            if (!(await this.getObjectAsync(stateId))) {
-                if (!(await this.getObjectAsync(quellId))) {
-                    return false;
-                }
-                await this.objektAnlegen(id, def, feld, stateId);
-                neu = true;
+        const vorhanden = [];
+        let neu = 0;
+        for (const q of ziele) {
+            const stand = await this.begleiterSichern(id, q, g, q !== quelle);
+            if (stand) {
+                vorhanden.push(q);
+                neu += stand === 'neu' ? 1 : 0;
             }
-            if (g) {
-                g.angelegt.add(stateId);
+        }
+        if (!vorhanden.length) {
+            return neu;
+        }
+        // Stand der jeweils anderen Quelle aus der Datenbank, falls in diesem Lauf noch nicht geschrieben
+        // (Start, Beenden) - nur, wenn acUnreachable sie braucht. Erst danach, nach allen await, wird
+        // entschieden.
+        const quellIdVon = q => `${id}.${felder.FELDER[q].kanal}.${felder.objektId(q)}`;
+        const gespeichert = {};
+        for (const q of vorhanden.includes('online') ? ['up', 'online'] : []) {
+            if (q !== quelle && !this.geschrieben.has(quellIdVon(q))) {
+                const st = await this.getStateAsync(quellIdVon(q));
+                gespeichert[q] = st ? st.val : undefined;
+                // gelesenen Stand merken, damit nicht jede Meldung erneut liest (Pruefbefund K2); zeit 0:
+                // gilt fuer wertSchreiben nicht als frisch geschrieben, der naechste echte Wert wird geschrieben
+                if (typeof gespeichert[q] === 'boolean' && !this.geschrieben.has(quellIdVon(q))) {
+                    this.geschrieben.set(quellIdVon(q), { val: gespeichert[q], zeit: 0 });
+                }
             }
         }
         // Massgeblich ist der zuletzt GESCHRIEBENE Ausgangswert, erst hier nach allen await gelesen:
-        // Hat eine Trennung vom Broker (moduleGetrenntMelden) eine laufende Meldung ueberholt, passt
-        // die Umkehrung trotzdem zum Stand von up/online (Pruefbefund F1).
-        const letzt = this.geschrieben.get(quellId);
-        const wert = letzt && typeof letzt.val === 'boolean' ? letzt.val : erreichbar;
-        await this.wertSchreiben(stateId, !wert);
+        // Hat eine Trennung vom Broker (moduleGetrenntMelden) eine laufende Meldung ueberholt, passen
+        // die Begleiter trotzdem zum Stand von up/online (Pruefbefund F1).
+        const wertVon = q => {
+            const letzt = this.geschrieben.get(quellIdVon(q));
+            if (letzt && typeof letzt.val === 'boolean') {
+                return letzt.val;
+            }
+            const v = q === quelle ? erreichbar : gespeichert[q];
+            return typeof v === 'boolean' ? v : undefined;
+        };
+        for (const q of vorhanden) {
+            const feld = felder.UNERREICHBAR[q];
+            // je Begleiter direkt vor dem Schreiben neu gebildet (auch nach dem await des vorigen)
+            const werte = felder.unerreichbarWerte(wertVon('up'), wertVon('online'));
+            if (typeof werte[feld] === 'boolean') {
+                await this.wertSchreiben(`${id}.${felder.FELDER[feld].kanal}.${felder.objektId(feld)}`, werte[feld]);
+            }
+        }
         return neu;
     }
 
     /**
-     * Beim Start: Umkehrung zum gespeicherten Wert von up/online anlegen bzw. angleichen (nach dem
-     * Update auf eine Version mit Issue #23 gibt es sie noch nicht). Geschrieben wird nur, wenn sie
-     * fehlt oder nicht die Umkehrung ist.
+     * Stellt sicher, dass der Begleiter einer Erreichbarkeits-Quelle existiert (Issue #23).
+     *
+     * @param {string} id          Objekt-ID des Geraets
+     * @param {string} quelle      'up' oder 'online'
+     * @param {object} [g]         gemerkter Zustand des Geraets (falls in diesem Lauf bekannt)
+     * @param {boolean} mitgezogen nur mitgezogen (acUnreachable bei einer Meldung von up): fehlt die
+     *                             Quelle, wird das gemerkt und nicht bei jeder Meldung neu nachgesehen
+     * @returns {Promise<''|'da'|'neu'>} '' = gibt es nicht (Quelle fehlt), 'da' = vorhanden, 'neu' = angelegt
+     */
+    async begleiterSichern(id, quelle, g, mitgezogen) {
+        const feld = felder.UNERREICHBAR[quelle];
+        const def = felder.FELDER[feld];
+        const stateId = `${id}.${def.kanal}.${felder.objektId(feld)}`;
+        if (g && g.angelegt.has(stateId)) {
+            return 'da';
+        }
+        if (mitgezogen && g && g.ohneBegleiter && g.ohneBegleiter.has(stateId)) {
+            return '';
+        }
+        let stand = 'da';
+        if (!(await this.getObjectAsync(stateId))) {
+            const q = felder.FELDER[quelle];
+            if (!(await this.getObjectAsync(`${id}.${q.kanal}.${felder.objektId(quelle)}`))) {
+                if (mitgezogen && g) {
+                    g.ohneBegleiter = g.ohneBegleiter || new Set();
+                    g.ohneBegleiter.add(stateId);
+                }
+                return '';
+            }
+            await this.objektAnlegen(id, def, feld, stateId);
+            stand = 'neu';
+        }
+        if (g) {
+            g.angelegt.add(stateId);
+            if (g.ohneBegleiter) {
+                g.ohneBegleiter.delete(stateId);
+            }
+        }
+        return stand;
+    }
+
+    /**
+     * Beim Start: Begleiter zum gespeicherten Wert von up/online anlegen bzw. angleichen (nach dem
+     * Update auf eine Version mit Issue #23 gibt es sie noch nicht). Geschrieben wird nur, wenn er
+     * fehlt oder nicht zum Stand von up/online passt.
      *
      * @param {string} id      Objekt-ID des Geraets
      * @param {string} quelle  'up' oder 'online'
-     * @returns {Promise<boolean>} true, wenn der Datenpunkt neu angelegt wurde
+     * @returns {Promise<number>} Zahl der dabei neu angelegten Datenpunkte
      */
     async unerreichbarAbgleichen(id, quelle) {
-        const q = felder.FELDER[quelle];
         const feld = felder.UNERREICHBAR[quelle];
-        const st = await this.getStateAsync(`${id}.${q.kanal}.${felder.objektId(quelle)}`);
-        if (!feld || !st || typeof st.val !== 'boolean') {
-            return false; // noch nie gemeldet: die erste Meldung legt beides an
+        if (!feld) {
+            return 0;
         }
+        const lies = async f => {
+            const st = await this.getStateAsync(`${id}.${felder.FELDER[f].kanal}.${felder.objektId(f)}`);
+            return st && typeof st.val === 'boolean' ? st.val : undefined;
+        };
+        const wert = await lies(quelle);
+        if (wert === undefined) {
+            return 0; // noch nie gemeldet: die erste Meldung legt beides an
+        }
+        const soll = felder.unerreichbarWerte(await lies('up'), await lies('online'))[feld];
         const ziel = await this.getStateAsync(`${id}.${felder.FELDER[feld].kanal}.${felder.objektId(feld)}`);
-        if (ziel && ziel.val === !st.val) {
-            return false;
+        if (ziel && ziel.val === soll) {
+            return 0;
         }
-        return this.unerreichbarSetzen(id, quelle, st.val);
+        return this.unerreichbarSetzen(id, quelle, wert);
     }
 
     // ---------------------------------------------------------------- MQTT hinein
@@ -552,6 +641,11 @@ class Faikout extends utils.Adapter {
     }
 
     onMqtt(topic, payload) {
+        // Beim Beenden nichts mehr uebernehmen: eine spaete Meldung setzte up sonst nach dem
+        // Ruecksetzer in onUnload wieder auf true (Pruefbefund K3)
+        if (this.stopping) {
+            return;
+        }
         const text = payload ? payload.toString('utf8') : '';
         if (!text) {
             return;
@@ -918,9 +1012,10 @@ class Faikout extends utils.Adapter {
                 }
             }
             await this.wertSchreiben(stateId, felder.umrechnen(def, wert));
-            // up/online: die Umkehrung unreachable/acUnreachable (Issue #23, Type-Detector) sofort
-            // danach und aus dem zuletzt GESCHRIEBENEN Wert - auch wenn eine Trennung vom Broker
-            // (moduleGetrenntMelden) diese Meldung ueberholt hat, bleiben beide Datenpunkte stimmig.
+            // up/online: die Begleiter unreachable (= !up) und acUnreachable (= !(up && online)) fuer
+            // den Type-Detector (Issue #23) sofort danach und aus den zuletzt GESCHRIEBENEN Werten -
+            // auch wenn eine Trennung vom Broker (moduleGetrenntMelden) diese Meldung ueberholt hat,
+            // bleiben die Datenpunkte stimmig.
             if (def.unerreichbar) {
                 await this.unerreichbarSetzen(id, feld, felder.umrechnen(def, wert));
             }
@@ -993,8 +1088,23 @@ class Faikout extends utils.Adapter {
         if (letzt && jetzt - letzt.zeit < LAUFWERT_MS && LAUFWERTE.test(stateId)) {
             return;
         }
-        await this.setState(stateId, { val, ack: true });
-        this.geschrieben.set(stateId, { val, zeit: jetzt });
+        // Vor dem await vormerken: ein gleichzeitiger zweiter Schreiber (Trennung vom Broker, Beenden)
+        // sieht so schon den laufenden Wert und wird nicht faelschlich als "unveraendert" verworfen
+        // (Pruefbefund S1 zu Review 1.2.10). Schlaegt das Schreiben fehl, gilt der alte Stand wieder.
+        const eintrag = { val, zeit: jetzt };
+        this.geschrieben.set(stateId, eintrag);
+        try {
+            await this.setState(stateId, { val, ack: true });
+        } catch (e) {
+            if (this.geschrieben.get(stateId) === eintrag) {
+                if (letzt) {
+                    this.geschrieben.set(stateId, letzt);
+                } else {
+                    this.geschrieben.delete(stateId);
+                }
+            }
+            throw e;
+        }
     }
 
     /**
@@ -1238,42 +1348,47 @@ class Faikout extends utils.Adapter {
             let ergaenzt = 0;
             for (const zeile of sicht.rows) {
                 const o = zeile.value;
-                const feld = o && o.native && o.native.feld;
-                const def = feld && felder.FELDER[feld];
-                if (!def) {
-                    // Unbekanntes Feld: Name in allen elf Sprachen nachtragen (bis 0.0.13 nur en/de).
-                    const n = o && o.common && o.common.name;
-                    if (feld && n && typeof n === 'object' && felder.SPRACHEN.some(l => !n[l])) {
-                        await this.extendObject(o._id, {
-                            common: { name: Object.fromEntries(felder.SPRACHEN.map(l => [l, n[l] || n.en || feld])) },
-                        });
+                // Ein Fehler bei einem Datenpunkt bricht nicht den ganzen Abgleich ab (Review 1.2.10)
+                try {
+                    const feld = o && o.native && o.native.feld;
+                    const def = feld && felder.FELDER[feld];
+                    if (!def) {
+                        // Unbekanntes Feld: Name in allen elf Sprachen nachtragen (bis 0.0.13 nur en/de).
+                        const n = o && o.common && o.common.name;
+                        if (feld && n && typeof n === 'object' && felder.SPRACHEN.some(l => !n[l])) {
+                            await this.extendObject(o._id, {
+                                common: {
+                                    name: Object.fromEntries(felder.SPRACHEN.map(l => [l, n[l] || n.en || feld])),
+                                },
+                            });
+                            angepasst++;
+                        }
+                        continue;
+                    }
+                    // Falscher Kanal: bis 0.0.16 unbekannte Felder (dma, restart) lagen unter status.*,
+                    // gehoeren aber nach info.*. Wert in den richtigen Kanal uebernehmen - aber nur einmal,
+                    // solange es den neuen Datenpunkt noch nicht gibt (das alte Objekt bleibt stehen).
+                    const teile = o._id.slice(this.namespace.length + 1).split('.');
+                    if (teile.length === 3 && teile[1] !== def.kanal && KANAELE.includes(teile[1])) {
+                        const neuId = `${teile[0]}.${def.kanal}.${felder.objektId(feld)}`;
+                        if (!(await this.getObjectAsync(neuId))) {
+                            await this.objektUmziehen(o, teile[0], def, feld);
+                            angepasst++;
+                        }
+                        continue;
+                    }
+                    const name = namen.vollerName(def.name);
+                    if (JSON.stringify(o.common.name) !== JSON.stringify(name) || o.common.role !== def.role) {
+                        await this.extendObject(o._id, { common: { name, role: def.role } });
                         angepasst++;
                     }
-                    continue;
-                }
-                // Falscher Kanal: bis 0.0.16 unbekannte Felder (dma, restart) lagen unter status.*,
-                // gehoeren aber nach info.*. Wert in den richtigen Kanal uebernehmen - aber nur einmal,
-                // solange es den neuen Datenpunkt noch nicht gibt (das alte Objekt bleibt stehen).
-                const teile = o._id.slice(this.namespace.length + 1).split('.');
-                if (teile.length === 3 && teile[1] !== def.kanal && KANAELE.includes(teile[1])) {
-                    const neuId = `${teile[0]}.${def.kanal}.${felder.objektId(feld)}`;
-                    if (!(await this.getObjectAsync(neuId))) {
-                        await this.objektUmziehen(o, teile[0], def, feld);
-                        angepasst++;
+                    // up/online: die Begleiter (Issue #23) gleich nach dem Update anlegen bzw. angleichen,
+                    // nicht erst mit der naechsten Meldung des Moduls
+                    if (def.unerreichbar && teile.length === 3 && teile[1] === def.kanal) {
+                        ergaenzt += await this.unerreichbarAbgleichen(teile[0], feld);
                     }
-                    continue;
-                }
-                const name = namen.vollerName(def.name);
-                if (JSON.stringify(o.common.name) !== JSON.stringify(name) || o.common.role !== def.role) {
-                    await this.extendObject(o._id, { common: { name, role: def.role } });
-                    angepasst++;
-                }
-                // up/online: die Umkehrung (Issue #23) gleich nach dem Update anlegen bzw. angleichen,
-                // nicht erst mit der naechsten Meldung des Moduls
-                if (def.unerreichbar && teile.length === 3 && teile[1] === def.kanal) {
-                    if (await this.unerreichbarAbgleichen(teile[0], feld)) {
-                        ergaenzt++;
-                    }
+                } catch (e) {
+                    this.log.warn(`Object update skipped for ${o && o._id}: ${e.message}`);
                 }
             }
             if (angepasst) {
@@ -2509,13 +2624,17 @@ class Faikout extends utils.Adapter {
                 await this.zaehlerstandSichern(id, g);
             }
             await this.setState('info.connection', { val: false, ack: true });
-            // Externer Broker: nach dem Beenden erfaehrt niemand mehr, ob die Module noch da sind
-            if ((this.config || {}).brokerModus === 'extern') {
-                await this.moduleGetrenntMelden();
-            }
             if (this.broker) {
-                await this.broker.stop();
+                try {
+                    await this.broker.stop();
+                } catch {
+                    // up trotzdem zuruecksetzen (unten)
+                }
             }
+            // Nach dem Beenden erfaehrt niemand mehr, ob die Module noch da sind (eigener Broker: deren
+            // letzter Wille kommt beim Abschalten nicht mehr sicher an; externer Broker: gar nicht).
+            // Erst nach dem Broker: danach kommt keine Meldung mehr an (onMqtt verwirft ab `stopping`).
+            await this.moduleGetrenntMelden();
         } catch {
             // beim Herunterfahren nicht weiter stoeren
         }
