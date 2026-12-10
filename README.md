@@ -49,7 +49,12 @@ Objects are grouped per device:
   command to the module (as text); both are set with `ack=true` when the module confirms. The numbers
   are fixed; new values of a future firmware are appended.
 - `<device>.status.*` — readings: temperatures, humidity, energy, power, compressor and fan speed
-- `<device>.info.*` — device diagnostics: IP, WiFi signal, uptime, firmware
+- `<device>.info.*` — device diagnostics: IP, WiFi signal, uptime, firmware. Reachability: `up` (module
+  connected to the broker) and `online` (air conditioner answers the module) keep their role
+  `indicator.reachable`; next to them `unreachable` and `acUnreachable` (role `indicator.maintenance.unreach`,
+  read-only) always hold the inverted value, as the type detector (vis, iot, Lovelace) expects. Whether a
+  device can be reached at all is `unreachable`; `acUnreachable` only covers the link between module and air
+  conditioner and, like `online`, keeps its last value while the module itself is gone.
 
 ## Setup
 
@@ -295,6 +300,14 @@ guide exists in [English](docs/en/README.md) and [German](docs/de/README.md).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- Type detector (#23): next to `<device>.info.up` (module online) and `<device>.info.online` (air conditioner
+  online), which keep their role `indicator.reachable`, there are two new read-only data points with the role
+  `indicator.maintenance.unreach`: `info.unreachable` and `info.acUnreachable`. They always hold the inverted
+  value - with every report of the module and its last will; in the mode "external broker" also when the connection
+  to the broker is lost and at start and stop. For existing devices they are created at the first start after the
+  update. Nothing is removed; scripts and vis views using `up`/`online` keep working.
+
 ### 1.2.9 (2026-12-04)
 - js-controller 8 (#22): the TCP port of the own MQTT broker (setting `port`, default 1888) is reported to
   js-controller once the broker listens (`common.declareUsedResources`). js-controller lists it per host and warns when a

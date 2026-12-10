@@ -207,12 +207,17 @@ describe('Externer MQTT-Broker', function () {
         // Stand aus dem letzten Lauf: ein Geraet stand noch auf "erreichbar"
         a.objekte.set('Alt', { type: 'device', common: { name: 'Alt' }, native: { wlan: 's3', wlanAn: 's3', wlanAus: false } });
         a.werte.set('Alt.info.up', { val: true, ack: true });
+        a.objekte.set('Alt.info.up', { type: 'state', common: { type: 'boolean', role: 'indicator.reachable' }, native: { feld: 'up' } });
         a.objekte.set('Nie', { type: 'device', common: { name: 'Nie' }, native: {} });
         await a.onReady();
         // Start: up aus dem letzten Lauf gilt nicht mehr; ein Geraet ohne up bekommt keinen Wert
         expect(a.wert('Alt.info.up')).to.equal(false);
+        // Issue #23: die Umkehrung entsteht dabei auch fuer ein Geraet aus einer aelteren Version
+        expect(a.wert('Alt.info.unreachable')).to.equal(true);
+        expect(a.objekte.get('Alt.info.unreachable').common.role).to.equal('indicator.maintenance.unreach');
         expect(a.objekte.get('Alt').native).to.include({ wlan: 'off', wlanAn: '', wlanAus: true });
         expect(a.werte.has('Nie.info.up')).to.equal(false);
+        expect(a.objekte.has('Nie.info.unreachable')).to.equal(false);
         // Broker verbunden, aber noch kein Modul gemeldet: nicht "verbunden"
         expect(await bis(() => a.broker.verbunden)).to.equal(true);
         expect(a.wert('info.connection')).to.equal(false);
@@ -227,10 +232,12 @@ describe('Externer MQTT-Broker', function () {
         fremd = null;
         expect(await bis(() => a.wert('info.connection') === false && a.wert('Sim.info.up') === false)).to.equal(true);
         expect(await bis(() => a.objekte.get('Sim').native.wlan === 'off')).to.equal(true);
+        expect(a.wert('Sim.info.unreachable')).to.equal(true);
         // naechste Meldung des Moduls: up wieder true (der Schreib-Zwischenspeicher haelt es nicht zurueck);
         // info.connection bleibt false, solange der Broker fehlt
         a.onMqtt('state/Sim', Buffer.from(meldung));
         expect(await bis(() => a.wert('Sim.info.up') === true && a.geraete.get('Sim').up === true)).to.equal(true);
+        expect(a.wert('Sim.info.unreachable')).to.equal(false);
         expect(a.wert('info.connection')).to.equal(false);
         // Broker wieder da, Modul hat aber seit ueber fuenf Minuten nichts gemeldet: nicht "verbunden"
         a.broker.verbunden = true;
@@ -249,6 +256,7 @@ describe('Externer MQTT-Broker', function () {
         // Beenden: up false
         await new Promise(res => a.onUnload(res));
         expect(a.wert('Sim.info.up')).to.equal(false);
+        expect(a.wert('Sim.info.unreachable')).to.equal(true);
         expect(a.wert('info.connection')).to.equal(false);
     });
 

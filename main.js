@@ -450,6 +450,8 @@ class Faikout extends utils.Adapter {
             }
             await this.setState(stateId, { val: false, ack: true });
             this.geschrieben.set(stateId, { val: false, zeit: Date.now() });
+            // Umkehrung fuer den Type-Detector (Issue #23): info.unreachable = true
+            await this.unerreichbarSetzen(id, 'up', false);
             // WLAN-Symbol der Geraetekarte (native.wlan) mitziehen
             if (g) {
                 await this.wlanStufeAktualisieren(id, g, { up: false });
@@ -457,6 +459,74 @@ class Faikout extends utils.Adapter {
                 await this.extendObject(id, { native: { wlan: 'off', wlanAn: '', wlanAus: true } });
             }
         }
+    }
+
+    /**
+     * Schreibt die Umkehrung eines Erreichbarkeits-Datenpunkts (Issue #23: up -> unreachable,
+     * online -> acUnreachable, Rolle indicator.maintenance.unreach) und legt sie an, wenn sie fehlt.
+     * Angelegt wird nur, solange der Ausgangsdatenpunkt selbst noch existiert - ein geloeschtes
+     * Geraet wird nicht als Rumpf wiederbelebt (Issue #6).
+     * Aufgerufen direkt nach jedem Schreiben von up/online (werteUebernehmen), bei der Trennung vom
+     * externen Broker und beim Beenden (moduleGetrenntMelden) und beim Start (unerreichbarAbgleichen).
+     *
+     * @param {string} id          Objekt-ID des Geraets
+     * @param {string} quelle      Feld mit Rolle indicator.reachable ('up' oder 'online')
+     * @param {boolean} erreichbar Wert des Ausgangsdatenpunkts
+     * @returns {Promise<boolean>} true, wenn der Datenpunkt dabei neu angelegt wurde
+     */
+    async unerreichbarSetzen(id, quelle, erreichbar) {
+        const feld = felder.UNERREICHBAR[quelle];
+        const def = feld && felder.FELDER[feld];
+        if (!def || typeof erreichbar !== 'boolean') {
+            return false;
+        }
+        const stateId = `${id}.${def.kanal}.${felder.objektId(feld)}`;
+        const q = felder.FELDER[quelle];
+        const quellId = `${id}.${q.kanal}.${felder.objektId(quelle)}`;
+        const g = this.geraete.get(id);
+        let neu = false;
+        if (!g || !g.angelegt.has(stateId)) {
+            if (!(await this.getObjectAsync(stateId))) {
+                if (!(await this.getObjectAsync(quellId))) {
+                    return false;
+                }
+                await this.objektAnlegen(id, def, feld, stateId);
+                neu = true;
+            }
+            if (g) {
+                g.angelegt.add(stateId);
+            }
+        }
+        // Massgeblich ist der zuletzt GESCHRIEBENE Ausgangswert, erst hier nach allen await gelesen:
+        // Hat eine Trennung vom Broker (moduleGetrenntMelden) eine laufende Meldung ueberholt, passt
+        // die Umkehrung trotzdem zum Stand von up/online (Pruefbefund F1).
+        const letzt = this.geschrieben.get(quellId);
+        const wert = letzt && typeof letzt.val === 'boolean' ? letzt.val : erreichbar;
+        await this.wertSchreiben(stateId, !wert);
+        return neu;
+    }
+
+    /**
+     * Beim Start: Umkehrung zum gespeicherten Wert von up/online anlegen bzw. angleichen (nach dem
+     * Update auf eine Version mit Issue #23 gibt es sie noch nicht). Geschrieben wird nur, wenn sie
+     * fehlt oder nicht die Umkehrung ist.
+     *
+     * @param {string} id      Objekt-ID des Geraets
+     * @param {string} quelle  'up' oder 'online'
+     * @returns {Promise<boolean>} true, wenn der Datenpunkt neu angelegt wurde
+     */
+    async unerreichbarAbgleichen(id, quelle) {
+        const q = felder.FELDER[quelle];
+        const feld = felder.UNERREICHBAR[quelle];
+        const st = await this.getStateAsync(`${id}.${q.kanal}.${felder.objektId(quelle)}`);
+        if (!feld || !st || typeof st.val !== 'boolean') {
+            return false; // noch nie gemeldet: die erste Meldung legt beides an
+        }
+        const ziel = await this.getStateAsync(`${id}.${felder.FELDER[feld].kanal}.${felder.objektId(feld)}`);
+        if (ziel && ziel.val === !st.val) {
+            return false;
+        }
+        return this.unerreichbarSetzen(id, quelle, st.val);
     }
 
     // ---------------------------------------------------------------- MQTT hinein
@@ -802,6 +872,11 @@ class Faikout extends utils.Adapter {
             if (wert === null || wert === undefined) {
                 continue;
             }
+            // unreachable/acUnreachable bildet der Adapter selbst (Issue #23) - ein gleichnamiges Feld
+            // einer kuenftigen Firmware darf die Umkehrung nicht ueberschreiben
+            if (felder.FELDER[feld] && felder.FELDER[feld].umkehrVon) {
+                continue;
+            }
             if (felder.UEBERSPRINGEN.has(feld)) {
                 continue;
             }
@@ -843,6 +918,12 @@ class Faikout extends utils.Adapter {
                 }
             }
             await this.wertSchreiben(stateId, felder.umrechnen(def, wert));
+            // up/online: die Umkehrung unreachable/acUnreachable (Issue #23, Type-Detector) sofort
+            // danach und aus dem zuletzt GESCHRIEBENEN Wert - auch wenn eine Trennung vom Broker
+            // (moduleGetrenntMelden) diese Meldung ueberholt hat, bleiben beide Datenpunkte stimmig.
+            if (def.unerreichbar) {
+                await this.unerreichbarSetzen(id, feld, felder.umrechnen(def, wert));
+            }
         }
 
         await this.zaehlerVerarbeiten(id, g, daten);
@@ -1154,6 +1235,7 @@ class Faikout extends utils.Adapter {
                 endkey: `${this.namespace}.\u9999`,
             });
             let angepasst = 0;
+            let ergaenzt = 0;
             for (const zeile of sicht.rows) {
                 const o = zeile.value;
                 const feld = o && o.native && o.native.feld;
@@ -1186,9 +1268,21 @@ class Faikout extends utils.Adapter {
                     await this.extendObject(o._id, { common: { name, role: def.role } });
                     angepasst++;
                 }
+                // up/online: die Umkehrung (Issue #23) gleich nach dem Update anlegen bzw. angleichen,
+                // nicht erst mit der naechsten Meldung des Moduls
+                if (def.unerreichbar && teile.length === 3 && teile[1] === def.kanal) {
+                    if (await this.unerreichbarAbgleichen(teile[0], feld)) {
+                        ergaenzt++;
+                    }
+                }
             }
             if (angepasst) {
                 this.log.info(`${angepasst} existing state(s) updated to the current field description.`);
+            }
+            if (ergaenzt) {
+                this.log.info(
+                    `${ergaenzt} state(s) with role "indicator.maintenance.unreach" (info.unreachable, info.acUnreachable) created.`,
+                );
             }
         } catch (e) {
             this.log.debug(`Object update skipped: ${e.message}`);
