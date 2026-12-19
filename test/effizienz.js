@@ -103,6 +103,52 @@ describe('Effizienz: Luftstrom', () => {
         expect(luftstrom.bestimmen({ fan: 'high', rpm: 900, werte: k.werte, drehzahlen: d }).m3min).to.be.within(10, 10.3);
     });
 
+    it('feste Stufe mit gelernter Drehzahl: Luftstrom folgt der echten Drehzahl (V ~ n), nicht der Stufe', () => {
+        const k = luftstrom.kennlinie(FVXM35A.luftstromHeizen, null, 'heizen');
+        let d = {};
+        for (let i = 0; i < 20; i++) {
+            d = luftstrom.lernen(d, 'MH', 750);
+        }
+        const bei = rpm => luftstrom.bestimmen({ fan: 'mediumHigh', rpm, werte: k.werte, drehzahlen: d });
+        expect(bei(750)).to.deep.include({ stufe: 'MH', quelle: 'drehzahl' });
+        expect(bei(750).m3min).to.be.closeTo(8.5, 1e-9);
+        // gemessene Stufen der Anlage bei fester Stufe 4: 650 / 950 1/min
+        expect(bei(650).m3min).to.be.closeTo((8.5 * 650) / 750, 1e-9);
+        expect(bei(950).m3min).to.be.closeTo((8.5 * 950) / 750, 1e-9);
+        // ohne Drehzahl bleibt die Stufe der Rueckfall
+        expect(luftstrom.bestimmen({ fan: 'mediumHigh', rpm: null, werte: k.werte, drehzahlen: d })).to.deep.include({
+            m3min: 8.5,
+            quelle: 'stufe',
+        });
+    });
+
+    it('der Bezug einer Stufe ist die typische Drehzahl über lange Zeit, nicht die zuletzt gefahrene', () => {
+        let d = {};
+        for (let i = 0; i < 600; i++) {
+            d = luftstrom.lernen(d, 'MH', 750);
+        }
+        // 2 h am Stück auf einer anderen Drehzahl (Verdichter unter Last): vorher folgten die letzten 30 Proben
+        // dieser Drehzahl, und der Luftstrom blieb beim Stufenwert
+        for (let i = 0; i < 120; i++) {
+            d = luftstrom.lernen(d, 'MH', 950);
+        }
+        expect(luftstrom.gelernt(d).MH).to.equal(750);
+        expect(d.MH).to.deep.equal({ 750: 600, 950: 120 });
+    });
+
+    it('Drehzahltabelle: 10er-Raster, liest das alte Listenformat, vergisst Altes durch Halbieren', () => {
+        expect(luftstrom.tabelle([660, 660, 650, 654, 0, null])).to.deep.equal({ 650: 2, 660: 2 });
+        expect(luftstrom.gelernt({ MH: [660, 660, 660, 650, 650] }).MH).to.equal(660);
+        let d = { MH: [660, 660, 660, 660, 660] };
+        d = luftstrom.lernen(d, 'MH', 753);
+        expect(d.MH).to.deep.equal({ 660: 5, 750: 1 });
+        d = { MH: { 750: luftstrom.PROBEN - 1, 950: 1 } };
+        d = luftstrom.lernen(d, 'MH', 950);
+        // Summe ueber PROBEN: alle Zaehler halbiert, Einzelne fallen weg
+        expect(d.MH).to.deep.equal({ 750: Math.floor((luftstrom.PROBEN - 1) / 2), 950: 1 });
+        expect(Object.values(d.MH).reduce((a, b) => a + b, 0)).to.be.at.most(luftstrom.PROBEN);
+    });
+
     it('Lüfter steht: Luftstrom 0', () => {
         const k = luftstrom.kennlinie(FVXM35A.luftstromHeizen, null, 'heizen');
         expect(luftstrom.bestimmen({ fan: 'mediumHigh', rpm: 0, werte: k.werte })).to.deep.include({ m3min: 0, quelle: 'steht' });

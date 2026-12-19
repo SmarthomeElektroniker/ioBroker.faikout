@@ -538,9 +538,14 @@ Der Adapter schätzt das aus Werten, die die Anlage ohnehin meldet – ohne Zusa
 
 - **Ansaugluft** ist `status.achome`, **liquid** ist der Kältemittelsensor am Innengerät (`status.liquid`),
   der **Strom** kommt aus der gemeldeten Leistung `status.consumption` (der Energiezähler `status.energy` zählt nur in 100-Wh-Schritten und dient als Rückfall).
-- Der **Luftstrom** folgt der Lüfterstufe bzw. der gemeldeten Drehzahl (`status.fanfreq`) über die
-  Kennlinie des Modells (Datenblatt, Heizen und Kühlen getrennt). Läuft eine feste Stufe ein paar Minuten,
-  merkt sich der Adapter ihre Drehzahl – danach rechnet er auch bei „Auto“ über die Drehzahl.
+- Der **Luftstrom** folgt der gemeldeten Lüfterdrehzahl (`status.fanfreq`), nicht bloß der eingestellten Stufe:
+  Auch bei fester Stufe regelt die Anlage den Lüfter selbst nach (je nach Verdichterlast z. B. 650, 750 oder
+  950 1/min auf derselben Stufe). Die Kennlinie des Modells (Datenblatt, Heizen und Kühlen getrennt) nennt den
+  Luftstrom je Stufe; der Adapter lernt dazu je fester Stufe deren typische Drehzahl (Median über viele
+  Betriebsstunden, höchstens eine Probe je Minute) und rechnet nach dem Affinitätsgesetz
+  `Luftstrom = Luftstrom der Stufe × Drehzahl ÷ typische Drehzahl der Stufe`. Bei „Auto“ gilt die Kennlinie
+  über die gelernten Drehzahlen aller Stufen. Nur solange noch keine Drehzahl gelernt ist (die ersten Minuten
+  auf einer Stufe) oder die Anlage keine meldet, zählt die Stufe allein.
 - **ε** sagt, wie stark die Luft dem Register folgt. Ohne Messung stammt ε aus dem Datenblatt (Bypassfaktor der
   Leistungstabelle; ohne Modell ein generischer Wert). `liquid` sitzt an der Flüssigkeitsleitung, nicht mitten
   im Register – ε ist deshalb ein Erfahrungswert und kann über 1 liegen. Genau wird er erst durch die

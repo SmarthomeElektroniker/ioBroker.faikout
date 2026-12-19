@@ -11,6 +11,7 @@ const { expect } = require('chai');
 const { Physik } = require('./simwelt/physik');
 const eff = require('../lib/effizienz');
 const kalibrierung = require('../lib/effizienz/kalibrierung');
+const luftstromGelernt = z => require('../lib/effizienz/luftstrom').gelernt(z.drehzahlen.heizen);
 
 const FAN_NAMEN = { A: 'auto', 1: 'low', 2: 'lowMedium', 3: 'medium', 4: 'mediumHigh', 5: 'high', Q: 'night' };
 const START = Date.UTC(2026, 10, 22, 6, 0, 0);
@@ -61,6 +62,9 @@ function lauf(o) {
             sum.geschaetzt += (r.leistungW || 0) / 60;
         }
         sum.strom += wahr.watt / 60;
+        if (o.beobachten) {
+            o.beobachten(min, r, wahr);
+        }
         // eingeschwungene Punkte: Fehler der Leistung gegen die ausgewiesene Unsicherheit
         if (['heizen', 'kuehlen'].includes(r.art) && r.eingang.seitStart > 600 && q > 300 && !wahr.abtauen && !r.unsicher.length) {
             sum.fehler.push((r.leistungW - q) / q);
@@ -177,6 +181,41 @@ describe('Effizienz gegen den Simulator', function () {
         expect(auto.z.ergebnis.luftstromQuelle).to.equal('drehzahl');
         expect(auto.z.ergebnis.unsicher).to.not.include('luefterAuto');
         expect(rms(auto.fehler)).to.be.lessThan(mittel(auto.unsicherheit));
+    });
+
+    it('feste Stufe, die Anlage regelt die Drehzahl selbst nach: die Schätzung folgt der echten Drehzahl', () => {
+        // wie an den echten Geraeten gemessen: Stufe 4 meist auf der typischen Drehzahl, zeitweise zurueckgenommen
+        // bzw. hochgedreht (je 2 h: 70 min typisch, 30 min 0,66, 20 min 1,3)
+        const faktor = min => {
+            const m = min % 120;
+            return m < 70 ? 1 : m < 100 ? 0.66 : 1.3;
+        };
+        const fehler = { 1: [], 0.66: [], 1.3: [] };
+        const p = physik();
+        const s = lauf({
+            physik: p,
+            stunden: 12,
+            k,
+            plan: (min, ph) => {
+                ph.p.drehzahlFaktor = faktor(min);
+            },
+            beobachten: (min, r, wahr) => {
+                const q = Math.abs(wahr.waerme);
+                // nach jedem Wechsel braucht die Raumluft ein paar Minuten (Register, Austrittsluft)
+                const ruhig = min % 120 > 5 && Math.abs((min % 120) - 70) > 5 && Math.abs((min % 120) - 100) > 5;
+                if (min > 240 && ruhig && r.art === 'heizen' && q > 300 && !wahr.abtauen) {
+                    fehler[faktor(min)].push((r.leistungW - q) / q);
+                }
+            },
+        });
+        expect(luftstromGelernt(s.z).MH, 'Bezug: typische Drehzahl der Stufe 4').to.equal(980);
+        const typisch = mittel(fehler[1]);
+        for (const f of [0.66, 1.3]) {
+            expect(fehler[f].length).to.be.greaterThan(30);
+            // Der eps-Fehler der Datenblatt-Schaetzung ist in allen Phasen derselbe; der Luftstrom darf keinen
+            // eigenen Fehler dazutun (vorher: Bezug folgte den letzten 30 Proben, bei 0,66 rund +40 %)
+            expect(Math.abs(mittel(fehler[f]) - typisch), `Faktor ${f}`).to.be.lessThan(0.08);
+        }
     });
 
     it('ε je Stufe: unterscheidet der Simulator die Stufen, bleibt die Kalibrierung getrennt - sonst wird zusammengefasst', () => {

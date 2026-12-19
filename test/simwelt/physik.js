@@ -90,6 +90,9 @@ const VORGABE = {
     // Drehzahl stueckweise linear ueber die Stufenpunkte; der Faktor verstellt den WAHREN Luftstrom gegen das
     // Datenblatt (verschmutzter Filter). epsWahr = (T_aus - T_ein) / (liquid - T_ein) je Betriebsart.
     luftstromFaktor: 1,
+    // Die Anlage regelt den Luefter auch bei FESTER Stufe nach (an echten Daikin-Geraeten gemessen: Stufe 4
+    // fuehrt je nach Verdichterlast 650 / 750 / 950 1/min). Faktor auf die Drehzahl der festen Stufe.
+    drehzahlFaktor: 1,
     epsHeizen: 1.12,
     epsKuehlen: 0.84,
     epsGefaelle: 0, // relativer Unterschied von epsWahr zwischen leiser und hoher Stufe (0 = konstant)
@@ -344,7 +347,7 @@ class Physik {
         }
         // Das Register braucht etwa eine Minute, bis die Leistung im Raum ankommt.
         this.qWirksam += ((q - this.qWirksam) * TAKT) / 60;
-        this.luefter = s.power ? (this.abtauen ? 0 : (STUFEN_DREHZAHL[s.fan] ?? 600 + 6 * this.comp)) : 0;
+        this.luefter = s.power ? (this.abtauen ? 0 : (STUFEN_DREHZAHL[s.fan] !== undefined ? STUFEN_DREHZAHL[s.fan] * this.p.drehzahlFaktor : 600 + 6 * this.comp)) : 0;
         // Austrittsluft: was das Register an die Luft abgibt, verteilt auf den Luftstrom
         const m3s = this.luftstrom() / 60;
         const rho = 101325 / (287.05 * (this.luft + 273.15));

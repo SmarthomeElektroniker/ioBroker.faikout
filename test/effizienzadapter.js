@@ -243,13 +243,41 @@ describe('Effizienz am Adapter', () => {
         await e.sichernAlle();
         const gesichert = a.objekte.Truhe.native.effizienz;
         expect(gesichert.zaehler.waerme).to.be.greaterThan(500);
-        expect(gesichert.drehzahlen.heizen.MH.length).to.be.greaterThan(5);
+        // Haeufigkeitstabelle {Drehzahl: Anzahl}, hoechstens eine Probe je Minute
+        const proben = Object.values(gesichert.drehzahlen.heizen.MH).reduce((s, n) => s + n, 0);
+        expect(proben).to.be.greaterThan(5).and.at.most(21);
         // Neustart
         e = new Effizienz(a);
         a.geraete.get('Truhe').angelegt = new Set();
         minuten(1);
         await e.status('Truhe', a.geraete.get('Truhe'), HEIZT);
         expect(a.werte['Truhe.efficiency.heat.today'], 'zaehlt weiter statt bei 0 zu beginnen').to.be.greaterThan(0.5);
+        expect(e.zustand.get('Truhe').drehzahlen.heizen.MH).to.deep.equal(gesichert.drehzahlen.heizen.MH);
+    });
+
+    it('feste Lüfterstufe, Anlage regelt die Drehzahl: Luftstrom und COP folgen der echten Drehzahl', async () => {
+        const a = attrappe();
+        const e = new Effizienz(a);
+        a.einheiten.set('Truhe', { fanfreq: 'rpm' });
+        const g = a.geraete.get('Truhe');
+        // 30 min auf der typischen Drehzahl, Meldungen alle 10 s - gelernt wird hoechstens einmal je Minute
+        for (let i = 0; i < 180; i++) {
+            await e.status('Truhe', g, HEIZT);
+            uhr += 10000;
+        }
+        const tabelle = e.zustand.get('Truhe').drehzahlen.heizen.MH;
+        expect(Object.values(tabelle).reduce((s, n) => s + n, 0)).to.be.within(25, 31);
+        const typisch = a.werte['Truhe.efficiency.airflow'];
+        const leistungTypisch = a.werte['Truhe.efficiency.heatOutput'];
+        // gleiche Stufe, die Anlage nimmt den Luefter auf 2/3 zurueck - eine Viertelstunde lang
+        for (let i = 0; i < 90; i++) {
+            await e.status('Truhe', g, { ...HEIZT, fanfreq: 650 });
+            uhr += 10000;
+        }
+        expect(a.werte['Truhe.efficiency.airflow']).to.be.closeTo((typisch * 650) / 980, 2);
+        expect(a.werte['Truhe.efficiency.heatOutput']).to.be.lessThan(leistungTypisch * 0.75);
+        // die typische Drehzahl der Stufe bleibt 980, auch wenn zuletzt nur 650 kam
+        expect(require('../lib/effizienz/luftstrom').gelernt(e.zustand.get('Truhe').drehzahlen.heizen).MH).to.equal(980);
     });
 
     it('Kalibriermessung: Start prüft den Sensor, Punkte kommen im Takt, Abdeckung je Stufe, Übernehmen macht sie zur geltenden Kalibrierung', async () => {

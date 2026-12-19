@@ -312,6 +312,13 @@ guide exists in [English](docs/en/README.md) and [German](docs/de/README.md).
   with an external broker). A module that was switched off while the adapter restarted no longer stays "online";
   it becomes `true` again with the next report of the module. Scripts reacting to `up = false` or
   `unreachable = true` therefore also fire at every adapter stop and restart.
+- Efficiency (heat output, COP): the airflow now follows the real fan speed (`status.fanfreq`) also on a fixed fan
+  level. The units adjust the fan themselves on a fixed level (measured on two Daikin units, heating on level 4:
+  650 / 750 / 950 rpm and 300 / 450 / 550 / 650 rpm depending on compressor load). Until now the reference speed of a
+  level was the median of only the last 30 samples, so it followed the speed currently driven and the airflow
+  practically stayed at the value of the level. Now the reference is the typical speed of the level (median over many
+  operating hours, at most one sample per minute, older samples fade out) and the airflow scales with the speed (fan
+  affinity law, airflow ∝ speed). Learned speeds of earlier versions are taken over.
 
 ### 1.2.9 (2026-12-04)
 - js-controller 8 (#22): the TCP port of the own MQTT broker (setting `port`, default 1888) is reported to

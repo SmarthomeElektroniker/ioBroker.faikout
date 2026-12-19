@@ -530,9 +530,14 @@ The adapter estimates it from values the unit reports anyway – without extra h
 
 - **Intake air** is `status.achome`, **liquid** is the refrigerant sensor of the indoor unit (`status.liquid`),
   **electricity** comes from the reported power `status.consumption` (the energy counter `status.energy` only counts in 100 Wh steps and serves as a fallback).
-- The **airflow** follows the fan level or the reported fan speed (`status.fanfreq`) via the curve of the
-  model (data sheet, heating and cooling separately). Once a fixed level has run for a few minutes the adapter
-  remembers its speed – from then on it also calculates on “auto” from the speed.
+- The **airflow** follows the reported fan speed (`status.fanfreq`), not just the selected fan level: even on a
+  fixed level the unit adjusts the fan itself (depending on compressor load e.g. 650, 750 or 950 rpm on the same
+  level). The curve of the model (data sheet, heating and cooling separately) gives the airflow per level; for
+  every fixed level the adapter learns its typical speed (median over many operating hours, at most one sample
+  per minute) and applies the fan affinity law
+  `airflow = airflow of the level × speed ÷ typical speed of the level`. On “auto” the curve over the learned
+  speeds of all levels applies. Only while no speed has been learned yet (the first minutes on a level) or the
+  unit reports none does the level alone count.
 - **ε** says how closely the air follows the heat exchanger. Without a measurement ε comes from the data sheet
   (bypass factor of the capacity table; a generic value without a model). `liquid` sits on the liquid line, not
   in the middle of the coil – ε is therefore an empirical factor and can exceed 1. It only becomes accurate
