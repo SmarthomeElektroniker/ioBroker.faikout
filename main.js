@@ -214,6 +214,8 @@ class Faikout extends utils.Adapter {
         await this.konfigUmziehen();
         // Geltende History-Instanz (eingestellt, sonst Standard-History des Systems) - vor dem ersten Anlegen der Zaehler
         await aufzeichnung.ermitteln(this);
+        // Issue #24: Eintraege fuer eine History-Instanz, die es nicht gibt (bis 1.2.0 ungeprueft geschrieben)
+        await aufzeichnung.aufraeumen(this);
         await this.verbrauchUmziehen();
         // Vorabstand von 1.0.0: Datenpunkte der Regelung von regel.* nach regulation.* (lib/regel/umzug.js)
         await regelUmzug.umziehen(this);
@@ -1322,7 +1324,8 @@ class Faikout extends utils.Adapter {
         }
         const zusatz = aufzeichnung.anmeldung(vorhanden, {
             instanz: aufzeichnung.instanzVon(this),
-            anmelden: aufzeichnung.konfig(this.config).anmelden,
+            // Instanzliste nicht lesbar: in diesem Lauf nicht anmelden (Issue #24)
+            anmelden: aufzeichnung.konfig(this.config).anmelden && !this.historyUngeprueft,
         });
         if (zusatz.custom) {
             common.custom = zusatz.custom;

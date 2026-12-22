@@ -156,6 +156,97 @@ const NACHBILD = {
     },
 };
 
+describe('Aufzeichnung: Einträge für eine nicht vorhandene History-Instanz (Issue #24)', () => {
+    // So sah es bei Issue #24 aus: bis 1.2.0 ungeprüft bei "history.0" angemeldet, seit 1.2.1 zusätzlich bei der
+    // Standard-History influxdb.0 - der Admin zeigt "Used at 2 places: history.0, influxdb.0".
+    const alt = { enabled: true, changesOnly: false, debounce: 0, retention: 0 };
+    const objekt = custom => ({ _id: 'faikout.0.g.consumption.cooling.currentHour', common: { custom }, native: { historyRegistered: 'influxdb.0' } });
+    const da = ['influxdb.0', 'admin.0', 'faikout.0'];
+
+    it('Beleg der Ursache: bis 1.2.0 wurde genau dieser Eintrag geschrieben, die Vorgabe der Instanz ist history.0', () => {
+        expect(au.EINSTELLUNG_ALT).to.deep.equal(alt);
+        const io = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'io-package.json'), 'utf8'));
+        expect(io.native.historyInstance).to.equal('history.0');
+    });
+
+    it('der vom Adapter geschriebene Eintrag einer Instanz, die es nicht gibt, wird entfernt - der andere bleibt', () => {
+        const o = objekt({ 'history.0': { ...alt }, 'influxdb.0': { enabled: true, changesOnly: true } });
+        expect(au.altlasten(o, da)).to.deep.equal(['history.0']);
+        // auch der seit 1.2.1 geschriebene Eintrag, wenn die Instanz inzwischen fehlt
+        expect(au.altlasten(objekt({ 'sql.0': { enabled: true, changesOnly: true } }), da)).to.deep.equal(['sql.0']);
+    });
+
+    it('nichts wird angefasst: Instanz vorhanden, Eintrag vom Nutzer verändert, fremde Schlüssel, Liste unbekannt', () => {
+        expect(au.altlasten(objekt({ 'history.0': { ...alt } }), [...da, 'history.0'])).to.deep.equal([]);
+        expect(au.altlasten(objekt({ 'history.0': { ...alt, retention: 31536000 } }), da)).to.deep.equal([]);
+        expect(au.altlasten(objekt({ 'history.0': { ...alt, aliasId: 'x' } }), da)).to.deep.equal([]);
+        expect(au.altlasten(objekt({ 'history.0': { enabled: false, changesOnly: false, debounce: 0, retention: 0 } }), da)).to.deep.equal([]);
+        expect(au.altlasten(objekt({ meinSkript: { ...alt }, 'x.y': { ...alt } }), da)).to.deep.equal([]);
+        expect(au.altlasten(objekt({ 'history.0': { ...alt } }), null)).to.deep.equal([]);
+        expect(au.altlasten(objekt({ 'history.0': { ...alt } }), [])).to.deep.equal([]);
+        expect(au.altlasten(objekt(undefined), da)).to.deep.equal([]);
+        expect(au.altlasten(null, da)).to.deep.equal([]);
+    });
+
+    const adapter = (zeilen, instanzen) => {
+        const a = {
+            namespace: 'faikout.0',
+            instanzenAlle: instanzen,
+            geschrieben: [],
+            meldungen: [],
+            log: { info: m => a.meldungen.push(m), debug: () => {} },
+            getObjectViewAsync: async () => ({ rows: zeilen.map(o => ({ id: o._id, value: o })) }),
+            extendForeignObjectAsync: async (id, teil) => a.geschrieben.push([id, teil]),
+        };
+        return a;
+    };
+
+    it('aufraeumen: löscht nur diesen Eintrag (custom.<instanz> = null), meldet es einmal im Log', async () => {
+        const o1 = objekt({ 'history.0': { ...alt }, 'influxdb.0': { enabled: true, changesOnly: true } });
+        const o2 = { _id: 'faikout.0.g.status.temp', common: { custom: { 'history.0': { ...alt, changesRelogInterval: 300 } } }, native: {} };
+        const o3 = { _id: 'faikout.0.g.consumption.total.today', common: { custom: { 'history.0': { ...alt } } }, native: { historyRegistered: 'history.0' } };
+        const a = adapter([o1, o2, o3], da);
+        expect(await au.aufraeumen(a)).to.deep.equal({ objekte: 2, instanzen: ['history.0'] });
+        expect(a.geschrieben).to.deep.equal([
+            [o1._id, { common: { custom: { 'history.0': null } } }],
+            // die Marke zeigte auf die entfernte Instanz: zurückgesetzt, damit später neu angemeldet werden kann
+            [o3._id, { common: { custom: { 'history.0': null } }, native: { historyRegistered: '' } }],
+        ]);
+        expect(a.meldungen).to.have.length(1);
+        expect(a.meldungen[0]).to.match(/history\.0 from 2 state/);
+    });
+
+    it('aufraeumen: ohne gelesene Instanzliste und bei Lesefehler passiert nichts', async () => {
+        const o = objekt({ 'history.0': { ...alt } });
+        const ohne = adapter([o], null);
+        expect((await au.aufraeumen(ohne)).objekte).to.equal(0);
+        const kaputt = adapter([o], da);
+        kaputt.getObjectViewAsync = async () => {
+            throw new Error('weg');
+        };
+        expect((await au.aufraeumen(kaputt)).objekte).to.equal(0);
+        expect(kaputt.geschrieben).to.have.length(0);
+    });
+
+    it('ermitteln: Instanzliste nicht lesbar -> in diesem Lauf wird nichts angemeldet und nichts aufgeräumt', async () => {
+        const a = {
+            config: { historyRegister: true, historyInstance: 'history.0' },
+            log: { info: () => {}, debug: () => {} },
+            getObjectViewAsync: async () => {
+                throw new Error('weg');
+            },
+            getForeignObjectAsync: async () => null,
+        };
+        await au.ermitteln(a);
+        expect(a.historyUngeprueft).to.equal(true);
+        expect(a.instanzenAlle).to.equal(null);
+        a.getObjectViewAsync = async () => ({ rows: [{ id: 'system.adapter.sql.0', value: { common: { getHistory: true } } }, { id: 'system.adapter.web.0', value: { common: {} } }] });
+        await au.ermitteln(a);
+        expect(a.historyUngeprueft).to.equal(false);
+        expect(a.instanzenAlle).to.deep.equal(['sql.0', 'web.0']);
+    });
+});
+
 describe('Aufzeichnung: Lesen per getHistory (Handmessung) - history, influxdb 1.x/2.x, sql', () => {
     const zeit = Date.UTC(2026, 10, 23, 6, 0);
     const min = 60000;
