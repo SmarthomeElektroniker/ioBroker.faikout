@@ -359,6 +359,31 @@
         "def": false
       },
       "native": {}
+    },
+    {
+      "_id": "info.setupHint",
+      "type": "state",
+      "common": {
+        "role": "text",
+        "name": {
+          "en": "Setup hint (empty = modules deliver data)",
+          "de": "Hinweis zur Einrichtung (leer = Module liefern Daten)",
+          "ru": "Подсказка по настройке (пусто = модули передают данные)",
+          "pt": "Indicação de configuração (vazio = os módulos fornecem dados)",
+          "nl": "Installatiehint (leeg = modules leveren data)",
+          "fr": "Indication de configuration (vide = les modules fournissent des données)",
+          "it": "Suggerimento di configurazione (vuoto = i moduli forniscono dati)",
+          "es": "Indicación de configuración (vacío = los módulos entregan datos)",
+          "pl": "Wskazówka konfiguracji (puste = moduły dostarczają dane)",
+          "uk": "Підказка з налаштування (порожньо = модулі передають дані)",
+          "zh-cn": "设置提示（空 = 模块正常提供数据）"
+        },
+        "type": "string",
+        "read": true,
+        "write": false,
+        "def": ""
+      },
+      "native": {}
     }
   ],
   "notifications": [

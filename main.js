@@ -16,6 +16,7 @@ const { Effizienz } = require('./lib/effizienz');
 const { Verbund } = require('./lib/verbundlauf');
 const { Abtauen } = require('./lib/abtauen');
 const { Waechter } = require('./lib/waechter');
+const { Datenwache } = require('./lib/datenwache');
 const { Meldungsbremse } = require('./lib/meldungsbremse');
 const { Verbindungsbremse } = require('./lib/verbindungsbremse');
 const { FaikoutDeviceManagement } = require('./lib/devicemanager');
@@ -243,6 +244,26 @@ class Faikout extends utils.Adapter {
         // Kaelte- und Hitzewaechter (lib/waechter): ab Werk aus; fasst nie den Probelauf oder eine Einstellung an
         this.waechter = new Waechter(this);
         await this.waechter.spracheLesen();
+        // Hinweis, wenn nach dem Start keine Daten ankommen (lib/datenwache): info.setupHint, einmal im Log.
+        // Das Objekt steht in io-package.json; fuer Instanzen von vor 1.3.0 wird es hier nachgezogen.
+        this.datenwache = new Datenwache(this);
+        try {
+            await this.setObjectNotExistsAsync('info.setupHint', {
+                type: 'state',
+                common: {
+                    role: 'text',
+                    name: require('./io-package.json').instanceObjects.find(o => o._id === 'info.setupHint').common
+                        .name,
+                    type: 'string',
+                    read: true,
+                    write: false,
+                    def: '',
+                },
+                native: {},
+            });
+        } catch (e) {
+            this.log.debug(`info.setupHint: ${e.message}`);
+        }
         // Systemsprache im Betrieb umgestellt: Begruendungen und Szenennamen folgen ohne Neustart
         if (typeof this.subscribeForeignObjectsAsync === 'function') {
             await this.subscribeForeignObjectsAsync('system.config');
@@ -286,6 +307,9 @@ class Faikout extends utils.Adapter {
                 timer: this,
                 onMessage,
                 onClient: (clientId, verbunden, adresse) => {
+                    if (this.datenwache) {
+                        this.datenwache.client(String(clientId), !!verbunden);
+                    }
                     if (verbunden) {
                         this.mqttClients.add(String(clientId));
                         if (adresse) {
@@ -344,6 +368,9 @@ class Faikout extends utils.Adapter {
             }
             if (this.abtauen) {
                 this.abtauen.takt().catch(e => this.log.debug(`Defrost log: ${e.message}`));
+            }
+            if (this.datenwache && !this.stopping) {
+                this.datenwache.takt().catch(e => this.log.debug(`Setup hint: ${e.message}`));
             }
             if (this.waechter && !this.stopping) {
                 this.waechter.takt().catch(e => this.log.warn(`Guard: ${e.message}`));
@@ -727,6 +754,10 @@ class Faikout extends utils.Adapter {
         }
         if (!daten || typeof daten !== 'object') {
             return;
+        }
+        if (this.datenwache) {
+            // Werte der Anlage: Klartext mit power bzw. die native Statusmeldung
+            this.datenwache.meldung(t.geraet, typeof daten.power === 'boolean' || t.unter === 'status');
         }
 
         // state/<Name> ist die Hauptmeldung im Klartext. Mit ha.enable stehen hier alle Klimawerte.
