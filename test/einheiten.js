@@ -92,6 +92,7 @@ describe('Feldkunde vollstaendig', () => {
         'consumption',
         'fanfreq',
         'comp',
+        'compfreq',
         'bletemp',
         'blehum',
         'blebat',

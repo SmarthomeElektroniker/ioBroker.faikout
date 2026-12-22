@@ -44,7 +44,7 @@ Vorhanden, wenn: das Modul den Wert mindestens einmal meldet. Welche eine Anlage
 
 ## Messwerte (`status`)
 
-Vorhanden, wenn: das Modul den Wert mindestens einmal meldet. `comp` und `fanfreq` kommen ab Werk in Hz, mit den Moduleinstellungen `ha.comprpm` / `ha.fanrpm` in 1/min; die Einheit des Objekts folgt dem.
+Vorhanden, wenn: das Modul den Wert mindestens einmal meldet. `comp` und `fanfreq` kommen ab Werk in Hz, mit den Moduleinstellungen `ha.comprpm` / `ha.fanrpm` in 1/min; die Einheit des Objekts folgt dem. Neuere Firmware meldet `compfreq` statt `comp`; der Adapter führt `comp` dann daraus weiter (bei neuen Geräten in Hz).
 
 | Datenpunkt | Bedeutung | Typ | Einheit | Zugriff |
 | --- | --- | --- | --- | --- |
@@ -57,6 +57,7 @@ Vorhanden, wenn: das Modul den Wert mindestens einmal meldet. `comp` und `fanfre
 | `<Gerät>.status.hum` | Luftfeuchte innen | number | % | R |
 | `<Gerät>.status.actarget` | Sollwert der Anlage | number | °C | R |
 | `<Gerät>.status.comp` | Verdichterdrehzahl | number | Hz | R |
+| `<Gerät>.status.compfreq` | Verdichterdrehzahl (wie gemeldet) | number | Hz | R |
 | `<Gerät>.status.fanfreq` | Lüfterdrehzahl | number | Hz | R |
 | `<Gerät>.status.fanrpm` | Lüfterdrehzahl | number | rpm | R |
 | `<Gerät>.status.anglev` | Lamellenwinkel | number | ° | R |

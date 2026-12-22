@@ -62,8 +62,8 @@ const ABSCHNITTE = {
     status: {
         titel: { en: 'Measured values (`status`)', de: 'Messwerte (`status`)' },
         wann: {
-            en: 'the module reports this value at least once. `comp` and `fanfreq` are in Hz by default and in rpm with the module settings `ha.comprpm` / `ha.fanrpm`; the unit of the object follows.',
-            de: 'das Modul den Wert mindestens einmal meldet. `comp` und `fanfreq` kommen ab Werk in Hz, mit den Moduleinstellungen `ha.comprpm` / `ha.fanrpm` in 1/min; die Einheit des Objekts folgt dem.',
+            en: 'the module reports this value at least once. `comp` and `fanfreq` are in Hz by default and in rpm with the module settings `ha.comprpm` / `ha.fanrpm`; the unit of the object follows. Newer firmware reports `compfreq` instead of `comp`; the adapter then keeps `comp` up to date from it (in Hz on new devices).',
+            de: 'das Modul den Wert mindestens einmal meldet. `comp` und `fanfreq` kommen ab Werk in Hz, mit den Moduleinstellungen `ha.comprpm` / `ha.fanrpm` in 1/min; die Einheit des Objekts folgt dem. Neuere Firmware meldet `compfreq` statt `comp`; der Adapter führt `comp` dann daraus weiter (bei neuen Geräten in Hz).',
         },
     },
     info: {

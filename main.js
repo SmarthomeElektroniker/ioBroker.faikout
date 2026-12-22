@@ -971,6 +971,16 @@ class Faikout extends utils.Adapter {
             await this.modulIdPruefen(id, g, daten.id);
         }
 
+        // Neuere Firmware meldet die Verdichterdrehzahl als `compfreq` statt `comp` (Issue #26). Liegt dort ein
+        // brauchbarer Wert, hat er Vorrang - `comp` kann daneben auf 0 stehen bleiben. status.comp laeuft in der
+        // Einheit weiter, die es schon hat (neu: Hz), damit Verlauf und Skripte keinen Sprung bekommen.
+        const verdichterHz = felder.verdichterHz(daten.compfreq, (this.einheiten.get(id) || {}).compfreq);
+        if (verdichterHz !== null) {
+            const einheit = await this.einheitFuer(id, 'comp', felder.FELDER.comp, `${id}.status.comp`);
+            await this.einheitSetzen(id, geraetName, 'comp', einheit, 'compfreq');
+            daten = { ...daten, comp: einheit === 'rpm' ? Math.round(verdichterHz * 60) : verdichterHz };
+        }
+
         for (const [feld, wert] of Object.entries(daten)) {
             if (wert === null || wert === undefined) {
                 continue;
@@ -1032,7 +1042,7 @@ class Faikout extends utils.Adapter {
 
         await this.zaehlerVerarbeiten(id, g, daten);
         if (this.verbund) {
-            this.verbund.melden(id, daten);
+            this.verbund.melden(id, verdichterHz === null ? daten : { ...daten, compHz: verdichterHz });
         }
         await this.wlanStufeAktualisieren(id, g, daten);
         if (this.effizienz) {
