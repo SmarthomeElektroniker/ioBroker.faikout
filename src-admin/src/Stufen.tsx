@@ -52,6 +52,8 @@ export interface Stufe {
     deckel: number;
     bedarf: boolean;
     feuchte: boolean;
+    /** Powerful (Turbo) einmal beim Eintritt in die Stufe (Vorgabe aus) */
+    powerful: boolean;
 }
 
 export const MODI = ['heat', 'cool', 'heat_cool', 'dry', 'fan_only'] as const;
@@ -61,10 +63,10 @@ export const DECKEL = { min: 30, max: 100, schritt: 5 };
 
 /** wie lib/regel/wochenplan.js VORGABE_SZENEN (die Namen kommen in der Systemsprache dazu) */
 const WERK: Omit<Stufe, 'name'>[] = [
-    { id: 'komfort', power: true, mode: 'heat', soll: 21, fan: 'auto', bedarf: true, feuchte: true, deckel: 100 },
-    { id: 'absenken', power: true, mode: 'heat', soll: 19, fan: 'night', bedarf: true, feuchte: true, deckel: 60 },
-    { id: 'abwesend', power: true, mode: 'heat', soll: 17, fan: 'auto', bedarf: true, feuchte: false, deckel: 50 },
-    { id: 'aus', power: false, mode: 'heat', soll: 17, fan: 'auto', bedarf: false, feuchte: false, deckel: 95 },
+    { id: 'komfort', power: true, mode: 'heat', soll: 21, fan: 'auto', bedarf: true, feuchte: true, powerful: false, deckel: 100 },
+    { id: 'absenken', power: true, mode: 'heat', soll: 19, fan: 'night', bedarf: true, feuchte: true, powerful: false, deckel: 60 },
+    { id: 'abwesend', power: true, mode: 'heat', soll: 17, fan: 'auto', bedarf: true, feuchte: false, powerful: false, deckel: 50 },
+    { id: 'aus', power: false, mode: 'heat', soll: 17, fan: 'auto', bedarf: false, feuchte: false, powerful: false, deckel: 95 },
 ];
 
 /** wie lib/oberflaeche.js SZENEN_FARBEN */
@@ -130,6 +132,7 @@ function lesen(roh: unknown): Stufe {
         deckel: Number.isFinite(deckel) ? deckel : 100,
         bedarf: s.bedarf !== false && s.bedarf !== 'false',
         feuchte: s.feuchte !== false && s.feuchte !== 'false',
+        powerful: s.powerful === true || s.powerful === 'true',
     };
 }
 
@@ -525,6 +528,11 @@ interface AnsichtProps {
     onFehler?: (meldung: string) => void;
     /** ohne den einleitenden Absatz (Stufen einer Anlage im Reiter "Zeitplaene": der Absatz steht dort einmal) */
     ohneEinleitung?: boolean;
+    /**
+     * Die Anlage (Geraetezeile) bzw. mindestens eine Anlage (Vorlage) meldet "powerful": nur dann wird der Haken
+     * "Powerful beim Start der Stufe" angeboten. Eine Stufe, an der er schon gesetzt ist, zeigt ihn immer (zum Abwaehlen).
+     */
+    turbo?: boolean;
 }
 
 /** Die Karten - ohne jsonConfig, damit es sich einzeln rendern und pruefen laesst. */
@@ -636,6 +644,7 @@ export function StufenAnsicht(props: AnsichtProps): React.JSX.Element {
             deckel: 100,
             bedarf: true,
             feuchte: true,
+            powerful: false,
         };
         schreiben([...alle, { ...neu }]);
     };
@@ -1202,6 +1211,25 @@ export function StufenAnsicht(props: AnsichtProps): React.JSX.Element {
                                             label={t('feuchte')}
                                         />
                                     </Tooltip>
+                                    {props.turbo || s.powerful ? (
+                                        <Tooltip
+                                            title={t('turboTipp')}
+                                            enterDelay={400}
+                                            placement="top-start"
+                                        >
+                                            <FormControlLabel
+                                                className="fk-st-haken fk-st-turbo"
+                                                control={
+                                                    <Checkbox
+                                                        size="small"
+                                                        checked={s.powerful}
+                                                        onChange={e => aendern(i, { powerful: e.target.checked })}
+                                                    />
+                                                }
+                                                label={t('turbo')}
+                                            />
+                                        </Tooltip>
+                                    ) : null}
                                 </>
                             ) : (
                                 <div className="fk-st-hinweis fk-st-aushinweis">{t('ausHinweis')}</div>
@@ -1562,6 +1590,39 @@ class Stufen extends ConfigGeneric<ConfigGenericProps, ConfigGenericState> {
         };
     };
 
+    /** meldet die Anlage dieser Zeile bzw. (Vorlage) irgendeine Anlage "powerful"? Erst nach der Antwort des Adapters */
+    turbo = false;
+    lebt = false;
+
+    async componentDidMount(): Promise<void> {
+        await super.componentDidMount?.();
+        this.lebt = true;
+        const props = this.props;
+        const socket = props.oContext?.socket;
+        if (!props.alive || !socket || typeof socket.sendTo !== 'function') {
+            return;
+        }
+        const ziel = `${props.oContext?.adapterName}.${props.oContext?.instance}`;
+        void Promise.race([
+            Promise.resolve(socket.sendTo(ziel, 'zeitplaeneListe', {})).catch(() => null),
+            new Promise(fertig => setTimeout(() => fertig(null), 5000)),
+        ]).then((antwort: any) => {
+            if (!this.lebt || !antwort || !Array.isArray(antwort.geraete)) {
+                return;
+            }
+            const jeGeraet = !!props.attr && !props.attr.startsWith('regel');
+            const data = (props.data || {}) as Record<string, unknown>;
+            const wer = String(data.geraet ?? '').trim();
+            const turbo = (antwort.geraete as { id: string; name: string; powerful?: boolean }[]).some(
+                g => g.powerful === true && (!jeGeraet || g.id === wer || g.name === wer),
+            );
+            if (turbo !== this.turbo) {
+                this.turbo = turbo;
+                this.forceUpdate();
+            }
+        });
+    }
+
     letzterFehler = '';
     onFehler = (meldung: string): void => {
         if (this.props.attr && meldung !== this.letzterFehler) {
@@ -1571,6 +1632,7 @@ class Stufen extends ConfigGeneric<ConfigGenericProps, ConfigGenericState> {
     };
 
     componentWillUnmount(): void {
+        this.lebt = false;
         // ein zugeklappter oder geloeschter Eintrag darf das Formular nicht gesperrt zuruecklassen
         if (this.props.attr && this.letzterFehler) {
             this.letzterFehler = '';
@@ -1615,6 +1677,7 @@ class Stufen extends ConfigGeneric<ConfigGenericProps, ConfigGenericState> {
                     planVorlage={jeGeraet ? undefined : data.regelPlanVorlage}
                     benutzung={this.benutzung}
                     onFehler={this.onFehler}
+                    turbo={this.turbo}
                 />
             </Box>
         );

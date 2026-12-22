@@ -67,6 +67,8 @@ export interface PlanGeraet {
     /** entfernte Stufen, die der Adapter beim "Speichern" der Instanz im Plan ersetzt */
     ersatz?: { von: string; nach: string; vonName?: string; nachName?: string }[];
     planAktiv: boolean;
+    /** die Anlage meldet "powerful": ihre Temperaturstufen bieten "Powerful beim Start der Stufe" an */
+    powerful?: boolean;
     planFehlt: boolean;
     /** Plan hinterlegt, aber nicht lesbar: Klartext des Adapters */
     planFehler?: string;
@@ -545,6 +547,9 @@ export function ZeitplaeneAnsicht(props: AnsichtProps): React.JSX.Element {
     const [dialog, setDialog] = useState<DialogStand | null>(null);
     // aufgeklappte Stufen je Anlage
     const [stufenOffen, setStufenOffen] = useState<Record<string, boolean>>({});
+    // "Raumsensor und Schutz" je Anlage: bei EINER Anlage offen, bei mehreren zugeklappt (die Seite bleibt kurz,
+    // jede Anlage ist ein klar abgesetzter Block); was der Nutzer auf- oder zuklappt, gilt
+    const [detailsOffen, setDetailsOffen] = useState<Record<string, boolean>>({});
     const [jetzt, setJetzt] = useState(() => new Date());
     // schmal anfangen: ein zu breiter erster Aufbau weitet auf dem Handy die Seite, und die Messung bliebe breit
     const [breite, setBreite] = useState(0);
@@ -972,24 +977,71 @@ export function ZeitplaeneAnsicht(props: AnsichtProps): React.JSX.Element {
                 {z}
             </Box>
         );
+        const mehrere = !!liste && liste.geraete.length > 1;
+        const detailsAuf = detailsOffen[g.id] ?? !mehrere;
+        const planFarbe = g.planFehlt ? 'text.disabled' : g.planAktiv ? 'success.main' : 'text.disabled';
+        const planText = g.planFehlt ? (g.planFehler ? tx('planUngueltig') : tx('keinPlan')) : g.planAktiv ? tx('planAktiv') : tx('planAus');
         return (
             <Box
                 key={g.id}
                 className="fk-zp-zeile fk-zp-geraet"
                 data-geraet={g.id}
-                sx={{ ...zeileSx, display: 'block' }}
+                sx={{ ...zeileSx, display: 'block', p: 0, overflow: 'hidden', scrollMarginTop: 8 }}
             >
+                {/* Kopf der Anlage: Name gross auf eigener Flaeche, rechts der Stand des Wochenplans - bei mehreren
+                    Anlagen sieht man sofort, wo eine aufhoert und die naechste beginnt */}
                 <Box
-                    className="fk-zp-name"
-                    sx={{ ...nameSx, fontSize: '1.15em' }}
+                    className="fk-zp-geraetekopf"
+                    sx={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        columnGap: 2,
+                        rowGap: 0.5,
+                        px: schmal ? 1.5 : 2,
+                        py: 1,
+                        bgcolor: 'action.hover',
+                        borderBottom: '1px solid',
+                        borderColor: 'divider',
+                        borderLeft: '4px solid',
+                        borderLeftColor: g.planFehlt || !g.planAktiv ? 'divider' : 'primary.main',
+                    }}
                 >
-                    {name}
+                    <Box
+                        className="fk-zp-name"
+                        sx={{ ...nameSx, fontSize: '1.25em', flex: '1 1 auto' }}
+                    >
+                        {name}
+                    </Box>
+                    <Box
+                        className="fk-zp-kopfstand"
+                        sx={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.9em', color: 'text.secondary' }}
+                    >
+                        <Box
+                            component="span"
+                            sx={{
+                                width: 9,
+                                height: 9,
+                                borderRadius: '50%',
+                                flex: '0 0 auto',
+                                bgcolor: !g.planFehlt && g.planAktiv ? planFarbe : 'transparent',
+                                border: '2px solid',
+                                borderColor: planFarbe,
+                                boxSizing: 'border-box',
+                            }}
+                        />
+                        {planText}
+                        {!g.planFehlt && g.planAktiv && g.stufe
+                            ? ` · ${tx('jetztStufe', stufenText(nach.get(g.stufe), g.stufe, sprache, g.stufeName))}`
+                            : ''}
+                    </Box>
                 </Box>
+                <Box sx={{ p: schmal ? 1.5 : 2, pt: 1 }}>
                 {props.felder ? (
                     <>
                         <Box
                             className="fk-zp-kopf"
-                            sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'stretch', mt: 1 }}
+                            sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'stretch', mt: 0.5 }}
                         >
                             {kachel(tx('kopfSoll'), sollWert, sollUnter || '', 'fk-zp-soll')}
                             {zeichen('−')}
@@ -997,8 +1049,6 @@ export function ZeitplaeneAnsicht(props: AnsichtProps): React.JSX.Element {
                             {zeichen('→')}
                             {kachel(tx('kopfAnlage'), anlageWert, anlageUnter, 'fk-zp-anlage')}
                         </Box>
-                        {blockKopf(tx('blockRaum'))}
-                        <Box className="fk-zp-raum">{props.felder({ id: g.id, name }, 'raum')}</Box>
                         {blockKopf(tx('blockPlan'))}
                     </>
                 ) : null}
@@ -1184,6 +1234,7 @@ export function ZeitplaeneAnsicht(props: AnsichtProps): React.JSX.Element {
                                 vorlage={props.stufenFormular}
                                 jeGeraet
                                 ohneEinleitung
+                                turbo={g.powerful === true}
                                 quelle={name}
                                 sprache={sprache}
                                 dunkel={dunkel}
@@ -1258,6 +1309,60 @@ export function ZeitplaeneAnsicht(props: AnsichtProps): React.JSX.Element {
                 </Box>
                 {props.felder ? (
                     <>
+                        {/* Raumsensor und Schutz: aufklappbar (Pfeil), bei mehreren Anlagen zunaechst zu. Zugeklappt
+                            bleiben die Felder im Dokument (display none) - ihre Pruefung und ihr Fehlerstand gelten weiter. */}
+                        <Box
+                            component="button"
+                            type="button"
+                            className="fk-zp-details-knopf"
+                            aria-expanded={detailsAuf}
+                            aria-label={tx(detailsAuf ? 'detailsVerbergen' : 'detailsZeigen', name)}
+                            onClick={() => setDetailsOffen(d => ({ ...d, [g.id]: !detailsAuf }))}
+                            sx={{
+                                all: 'unset',
+                                boxSizing: 'border-box',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 1,
+                                width: '100%',
+                                mt: 1.5,
+                                px: 1,
+                                py: 0.75,
+                                border: '1px solid',
+                                borderColor: 'divider',
+                                borderRadius: '6px',
+                                fontSize: 12,
+                                fontWeight: 600,
+                                textTransform: 'uppercase',
+                                letterSpacing: '.05em',
+                                color: 'text.secondary',
+                                '&:hover': { bgcolor: 'action.hover' },
+                                '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 1 },
+                            }}
+                        >
+                            <Box
+                                component="span"
+                                aria-hidden="true"
+                                className="fk-zp-details-pfeil"
+                                sx={{
+                                    display: 'inline-block',
+                                    fontSize: 14,
+                                    lineHeight: 1,
+                                    transition: 'transform .15s',
+                                    transform: detailsAuf ? 'rotate(90deg)' : 'none',
+                                }}
+                            >
+                                ▶
+                            </Box>
+                            {tx('details')}
+                        </Box>
+                        <Box
+                            className="fk-zp-details"
+                            sx={{ display: detailsAuf ? 'block' : 'none' }}
+                        >
+                        {blockKopf(tx('blockRaum'))}
+                        <Box className="fk-zp-raum">{props.felder({ id: g.id, name }, 'raum')}</Box>
                         {blockKopf(tx('blockSchutz'))}
                         <Box
                             className="fk-zp-schutz"
@@ -1275,8 +1380,110 @@ export function ZeitplaeneAnsicht(props: AnsichtProps): React.JSX.Element {
                                 <Box sx={{ color: 'text.secondary', fontSize: 12 }}>{tx('ueHinweis', ueTitel)}</Box>
                             </Box>
                         </Box>
+                        </Box>
                     </>
                 ) : null}
+                </Box>
+            </Box>
+        );
+    };
+
+    /**
+     * Uebersicht ueber alle Anlagen (ab zwei): je Anlage eine Zeile mit Name, Stand des Wochenplans und der
+     * geltenden Stufe. Ein Klick springt zur Anlage.
+     */
+    const uebersicht = (): React.JSX.Element | null => {
+        if (!liste || liste.geraete.length < 2) {
+            return null;
+        }
+        return (
+            <Box
+                component="nav"
+                className="fk-zp-uebersicht"
+                aria-label={tx('uebersicht', liste.geraete.length)}
+                sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', bgcolor: 'background.paper', overflow: 'hidden' }}
+            >
+                <Box sx={{ px: 1.5, py: 0.75, fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.05em', color: 'text.secondary', bgcolor: 'action.hover' }}>
+                    {tx('uebersicht', liste.geraete.length)}
+                </Box>
+                {liste.geraete.map(g => {
+                    const nach = new Map(stufenVon(g.id).map(s => [s.id, s]));
+                    const name = g.name || g.id;
+                    const aktiv = !g.planFehlt && g.planAktiv;
+                    const stufe = nach.get(g.stufe);
+                    return (
+                        <Box
+                            key={g.id}
+                            component="button"
+                            type="button"
+                            className="fk-zp-uebersicht-zeile"
+                            data-geraet={g.id}
+                            title={tx('zuGeraet', name)}
+                            onClick={() => {
+                                const ziel = [...(rahmen.current?.querySelectorAll('.fk-zp-geraet') || [])].find(
+                                    el => el.getAttribute('data-geraet') === g.id,
+                                );
+                                if (ziel && typeof (ziel as HTMLElement).scrollIntoView === 'function') {
+                                    (ziel as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                }
+                            }}
+                            sx={{
+                                all: 'unset',
+                                boxSizing: 'border-box',
+                                cursor: 'pointer',
+                                display: 'grid',
+                                gridTemplateColumns: schmal ? 'minmax(0, 1fr)' : 'minmax(140px, 1.2fr) minmax(140px, 1fr) minmax(160px, 1.4fr) auto',
+                                columnGap: 2,
+                                rowGap: 0.25,
+                                alignItems: 'center',
+                                width: '100%',
+                                px: 1.5,
+                                py: 0.75,
+                                borderTop: '1px solid',
+                                borderColor: 'divider',
+                                fontSize: '0.92em',
+                                '&:hover': { bgcolor: 'action.hover' },
+                                '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 },
+                            }}
+                        >
+                            <Box sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{name}</Box>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'text.secondary' }}>
+                                <Box
+                                    component="span"
+                                    sx={{
+                                        width: 9,
+                                        height: 9,
+                                        borderRadius: '50%',
+                                        flex: '0 0 auto',
+                                        bgcolor: aktiv ? 'success.main' : 'transparent',
+                                        border: '2px solid',
+                                        borderColor: aktiv ? 'success.main' : 'text.disabled',
+                                        boxSizing: 'border-box',
+                                    }}
+                                />
+                                {g.planFehlt ? (g.planFehler ? tx('planUngueltig') : tx('keinPlan')) : g.planAktiv ? tx('planAktiv') : tx('planAus')}
+                            </Box>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'text.secondary', minWidth: 0 }}>
+                                {aktiv && g.stufe ? (
+                                    <>
+                                        <Box
+                                            component="span"
+                                            sx={{ width: 12, height: 12, borderRadius: '3px', flex: '0 0 auto', bgcolor: farbeVon(stufe, dunkel) }}
+                                        />
+                                        <span>{tx('jetztStufe', stufenText(stufe, g.stufe, sprache, g.stufeName))}</span>
+                                    </>
+                                ) : null}
+                            </Box>
+                            <Box
+                                component="span"
+                                aria-hidden="true"
+                                sx={{ color: 'primary.main', fontSize: 16, display: schmal ? 'none' : 'block' }}
+                            >
+                                ↓
+                            </Box>
+                        </Box>
+                    );
+                })}
             </Box>
         );
     };
@@ -1336,6 +1543,7 @@ export function ZeitplaeneAnsicht(props: AnsichtProps): React.JSX.Element {
                     {tx('keineGeraete')}
                 </Meldung>
             ) : null}
+            {alive && senden && liste ? uebersicht() : null}
             {alive && senden && liste ? liste.geraete.map(geraeteZeile) : null}
 
             {/* die Vorlage steht unter den Geraeten: zuerst das, was die meisten suchen - den Wochenplan ihrer Anlage */}

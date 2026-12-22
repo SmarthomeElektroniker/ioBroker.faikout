@@ -664,6 +664,81 @@ describe('Regelung: Koordinator (Vorrang)', () => {
         expect(aus.weg).to.eql({ art: 'neutral' });
     });
 
+    describe('Powerful (Turbo) in der Temperaturstufe', () => {
+        const turboStufe = { ...szenen.get('komfort'), powerful: true };
+        const laeuft = { power: true, mode: 'heat', target: 21, fan: 'auto', demand: 100, powerful: false };
+
+        it('Stufen ohne die Einstellung (alle bestehenden Pläne): nie ein Powerful-Befehl', () => {
+            expect(szenen.get('komfort').powerful).to.equal(false);
+            const r = koordinator.koordinieren(eingang({ status: laeuft }), k, null, T);
+            expect(r.turbo).to.equal(false);
+            expect(r.zustand.koordinator.turboStufe).to.equal(undefined);
+            expect(wochenplan.szenenLesen([{ name: 'A', soll: 21, powerful: true }, { name: 'B', soll: 20, powerful: 'x' }, { name: 'C', soll: 20 }]).szenen.get('a').powerful).to.equal(true);
+            expect(wochenplan.szenenLesen([{ name: 'B', soll: 20, powerful: 'x' }]).szenen.get('b').powerful).to.equal(false);
+        });
+
+        it('einmal beim Eintritt in die Stufe - erst wenn die Anlage in der Betriebsart der Stufe läuft; die Anlage beendet es selbst', () => {
+            // Anlage noch aus: erst einschalten
+            let r = koordinator.koordinieren(eingang({ szene: turboStufe, status: { ...laeuft, power: false } }), k, null, T);
+            expect(r.turbo).to.equal(false);
+            expect(r.wunsch.power).to.equal(true);
+            // läuft: genau ein Befehl
+            r = koordinator.koordinieren(eingang({ szene: turboStufe, status: laeuft }), k, r.zustand, T + 60000);
+            expect(r.turbo).to.equal(true);
+            expect(r.gruende.join(' ')).to.match(/Powerful/);
+            // weitere Schritte, auch nachdem die Anlage Powerful nach 20 min selbst beendet hat: kein zweiter Befehl
+            r = koordinator.koordinieren(eingang({ szene: turboStufe, status: { ...laeuft, powerful: true } }), k, r.zustand, T + 120000);
+            expect(r.turbo).to.equal(false);
+            r = koordinator.koordinieren(eingang({ szene: turboStufe, status: laeuft }), k, JSON.parse(JSON.stringify(r.zustand)), T + 30 * 60000);
+            expect(r.turbo).to.equal(false);
+            // andere Stufe, später wieder diese: neuer Eintritt
+            r = koordinator.koordinieren(eingang({ status: laeuft }), k, r.zustand, T + 40 * 60000);
+            expect(r.zustand.koordinator.turboStufe).to.equal(undefined);
+            r = koordinator.koordinieren(eingang({ szene: turboStufe, status: laeuft }), k, r.zustand, T + 50 * 60000);
+            expect(r.turbo).to.equal(true);
+        });
+
+        it('Anlage hat Powerful schon an: kein Befehl; Anlage ohne diese Funktion: nie', () => {
+            const an = koordinator.koordinieren(eingang({ szene: turboStufe, status: { ...laeuft, powerful: true } }), k, null, T);
+            expect(an.turbo).to.equal(false);
+            expect(an.zustand.koordinator.turboStufe).to.equal('komfort');
+            const ohne = { ...laeuft };
+            delete ohne.powerful;
+            const r = koordinator.koordinieren(eingang({ szene: turboStufe, status: ohne }), k, null, T);
+            expect(r.turbo).to.equal(false);
+            expect(r.demand).to.equal(60); // und die Leistungsgrenze regelt normal
+        });
+
+        it('Leistungsgrenze: 20 min lang 100 %, danach regelt die Bedarfsregelung wieder', () => {
+            let r = koordinator.koordinieren(eingang({ szene: turboStufe, status: laeuft }), k, null, T);
+            expect(r.demand).to.equal(100);
+            expect(r.gruende.join(' ')).to.match(/100 %/);
+            r = koordinator.koordinieren(eingang({ szene: turboStufe, status: laeuft }), k, r.zustand, T + 19 * 60000);
+            expect(r.demand).to.equal(100);
+            r = koordinator.koordinieren(eingang({ szene: turboStufe, status: laeuft }), k, r.zustand, T + 20 * 60000);
+            expect(r.demand).to.equal(60);
+        });
+
+        it('Vorrang: Handeingriff, Frostschutz und „Modul regelt selbst“ lösen kein Powerful aus; nach der Sperre gilt der Eintritt noch', () => {
+            let r = koordinator.koordinieren(eingang({ szene: turboStufe, status: laeuft, gesperrt: true }), k, null, T);
+            expect(r.turbo).to.equal(false);
+            r = koordinator.koordinieren(eingang({ szene: turboStufe, status: laeuft }), k, r.zustand, T + 60000);
+            expect(r.turbo).to.equal(true);
+            const frost = koordinator.koordinieren(
+                eingang({ szene: turboStufe, status: laeuft, fuehler: { aussen: m(-5), raum: m(4), feuchte: m(50) } }),
+                { ...k, frostAb: 8, frostZiel: 10 },
+                null,
+                T,
+            );
+            expect(frost.turbo).to.equal(false);
+            const selbst = koordinator.koordinieren(eingang({ szene: turboStufe, status: laeuft }), { ...k, betrieb: 'faikout' }, null, T);
+            expect(selbst.turbo).to.equal(false);
+            // Wochenplan aus: nichts
+            const aus = koordinator.koordinieren(eingang({ szene: turboStufe, status: laeuft, schalter: { plan: false, feuchte: true, bedarf: true } }), k, null, T);
+            expect(aus.turbo).to.equal(false);
+        });
+    });
+
     it('Szene Aus: Geraet aus, keine Leistungsgrenze (bis 1.2.9: 100 - die ausgeschaltete Anlage lehnte das ab)', () => {
         const r = koordinator.koordinieren(eingang({ szene: szenen.get('aus') }), k, null, T);
         expect(r.wunsch).to.eql({ power: false });
