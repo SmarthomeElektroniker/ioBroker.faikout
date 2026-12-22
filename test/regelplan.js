@@ -544,6 +544,36 @@ describe('Regelung: Koordinator (Vorrang)', () => {
         expect(ab.gruende.join(' ')).to.match(/Höchstleistung/);
     });
 
+    it('Stufe "Aus" ohne Bedarfsregelung: keine Leistungsgrenze (eine ausgeschaltete Anlage lehnt demand ab)', () => {
+        // Befund 15.12.2026: Plan schaltet aus, die Stufe hat bedarf:false -> bisher demand 100 an die ausgeschaltete Anlage
+        const stufeAus = { ...szenen.get('komfort'), name: 'Aus', power: false, bedarf: false };
+        const laeuftNoch = koordinator.koordinieren(eingang({ szene: stufeAus }), k, null, T);
+        expect(laeuftNoch.wunsch.power).to.equal(false);
+        expect(laeuftNoch.demand).to.equal(null);
+        expect(laeuftNoch.weg).to.eql({ art: 'neutral' });
+        const schonAus = koordinator.koordinieren(
+            eingang({ szene: stufeAus, status: { power: false, mode: 'heat', target: 21, fan: 'auto', demand: 60 } }),
+            k,
+            null,
+            T,
+        );
+        expect(schonAus.demand).to.equal(null);
+        // Plan gesperrt (Handeingriff) und Anlage von Hand aus: ebenfalls nichts senden
+        const hand = koordinator.koordinieren(
+            eingang({
+                szene: { ...szenen.get('komfort'), bedarf: false },
+                gesperrt: true,
+                status: { power: false, mode: 'heat', target: 21, fan: 'auto', demand: 60 },
+            }),
+            k,
+            null,
+            T,
+        );
+        expect(hand.demand).to.equal(null);
+        // laufende Anlage, Stufe ohne Bedarfsregelung: weiterhin 100
+        expect(koordinator.koordinieren(eingang({ szene: { ...szenen.get('komfort'), bedarf: false } }), k, null, T).demand).to.equal(100);
+    });
+
     it('Rechenweg (`weg`): der Koordinator ergaenzt Hoechstleistung der Stufe, Stufe ohne Bedarfsregelung, "ruht" und "nicht faehig"', () => {
         const frei = koordinator.koordinieren(eingang(), k, null, T);
         expect(frei.weg).to.include({ art: 'normal', strategie: 'kennlinie', sollwert: 60 });
@@ -560,10 +590,10 @@ describe('Regelung: Koordinator (Vorrang)', () => {
         expect(aus.weg).to.eql({ art: 'neutral' });
     });
 
-    it('Szene Aus: Geraet aus, Leistungsgrenze frei', () => {
+    it('Szene Aus: Geraet aus, keine Leistungsgrenze (bis 1.2.9: 100 - die ausgeschaltete Anlage lehnte das ab)', () => {
         const r = koordinator.koordinieren(eingang({ szene: szenen.get('aus') }), k, null, T);
         expect(r.wunsch).to.eql({ power: false });
-        expect(r.demand).to.equal(100);
+        expect(r.demand).to.equal(null);
     });
 
     it('Handeingriff sperrt Plan und Szenen, die Leistungsgrenze laeuft weiter', () => {
