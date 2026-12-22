@@ -367,10 +367,24 @@ describe('Wächter: am Adapter', () => {
         expect(c.geschrieben.get('Wohnen.guard.message')).to.match(/Anlage läuft schon\.$/);
     });
 
+    it('ausgeschaltete Anlage meldet „off“: es zählt die zuletzt gewählte Betriebsart - passt sie, wird nur eingeschaltet', async () => {
+        const cfg = { guardEnabled: true, guards: [{ device: 'Wohnen', coldOn: true, coldMinutes: 0, sensor: 'hm.0.flur', action: 'switch', ventMinutes: 0 }] };
+        const a = attrappe(cfg, { 'hm.0.flur': 17, 'Wohnen.control.power': false, 'Wohnen.control.mode': 'off', 'Wohnen.control.selectedMode': 'heat_cool' });
+        await new w.Waechter(a).takt(T0);
+        expect(a.befehle).to.deep.equal([['Wohnen.control.power', { val: true, ack: false }]]);
+        const b = attrappe(cfg, { 'hm.0.flur': 17, 'Wohnen.control.power': false, 'Wohnen.control.mode': 'off', 'Wohnen.control.selectedMode': 'cool' });
+        await new w.Waechter(b).takt(T0);
+        expect(b.befehle.map(x => x[0])).to.deep.equal(['Wohnen.control.mode', 'Wohnen.control.power']);
+        // ohne selectedMode (ältere Anlage): auf Heizen stellen
+        const c = attrappe(cfg, { 'hm.0.flur': 17, 'Wohnen.control.power': false, 'Wohnen.control.mode': 'off' });
+        await new w.Waechter(c).takt(T0);
+        expect(c.befehle[0]).to.deep.equal(['Wohnen.control.mode', { val: 'heat', ack: false }]);
+    });
+
     it('ohne eigenen Sensor gilt die Raumtemperatur der Anlage; Stufe und Fenster werden gelesen', async () => {
         const a = attrappe(
             { guardEnabled: true, guards: [{ device: 'Wohnen', coldOn: true, coldLimit: 19.5, coldMinutes: 0, level: 'komfort', window: 'hm.0.fenster', ventMinutes: 0 }] },
-            { 'faikout.0.Wohnen.status.home': 19, 'Wohnen.regulation.schedule.level': 'Komfort', 'hm.0.fenster': 0, 'Wohnen.control.power': true, 'Wohnen.control.mode': 'heat' },
+            { 'faikout.0.Wohnen.status.achome': 19, 'Wohnen.regulation.schedule.level': 'Komfort', 'hm.0.fenster': 0, 'Wohnen.control.power': true, 'Wohnen.control.mode': 'heat' },
         );
         const x = new w.Waechter(a);
         await x.takt(T0);
@@ -422,6 +436,22 @@ describe('Wächter: am Adapter', () => {
         alt.geschrieben.clear();
         await z.takt(T0 + 25 * 60 * MIN);
         expect(alt.geschrieben.get('Wohnen.guard.state')).to.equal('noSensor');
+    });
+
+    it('Neustart mitten in der Kältephase: keine zweite Meldung, kein zweiter Befehl; nach der Entwarnung wieder scharf', async () => {
+        const cfg = { guardEnabled: true, guards: [{ device: 'Wohnen', coldOn: true, coldMinutes: 0, sensor: 'hm.0.flur', action: 'switch', ventMinutes: 0 }] };
+        const a = attrappe(cfg, { ...kalt, 'Wohnen.guard.cold': true, 'Wohnen.guard.heat': false });
+        const x = new w.Waechter(a);
+        await x.takt(T0);
+        expect(a.meldungen).to.deep.equal([]);
+        expect(a.befehle).to.deep.equal([]);
+        expect(a.geschrieben.get('Wohnen.guard.cold')).to.equal(true);
+        a.werte['hm.0.flur'] = 18.6;
+        await x.takt(T0 + 2 * MIN);
+        expect(a.geschrieben.get('Wohnen.guard.cold')).to.equal(false);
+        a.werte['hm.0.flur'] = 17;
+        await x.takt(T0 + 4 * MIN);
+        expect(a.meldungen).to.have.length(1);
     });
 
     it('wird der Wächter ausgeschaltet, zeigt ein vorhandener Zweig "off" - neu angelegt wird nichts', async () => {

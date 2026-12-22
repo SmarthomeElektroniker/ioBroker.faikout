@@ -196,7 +196,8 @@ describe('Aufzeichnung: Einträge für eine nicht vorhandene History-Instanz (Is
             meldungen: [],
             log: { info: m => a.meldungen.push(m), debug: () => {} },
             getObjectViewAsync: async () => ({ rows: zeilen.map(o => ({ id: o._id, value: o })) }),
-            extendForeignObjectAsync: async (id, teil) => a.geschrieben.push([id, teil]),
+            getForeignObjectAsync: async id => JSON.parse(JSON.stringify(zeilen.find(o => o._id === id) || null)),
+            setForeignObjectAsync: async (id, obj) => a.geschrieben.push([id, obj]),
         };
         return a;
     };
@@ -207,13 +208,26 @@ describe('Aufzeichnung: Einträge für eine nicht vorhandene History-Instanz (Is
         const o3 = { _id: 'faikout.0.g.consumption.total.today', common: { custom: { 'history.0': { ...alt } } }, native: { historyRegistered: 'history.0' } };
         const a = adapter([o1, o2, o3], da);
         expect(await au.aufraeumen(a)).to.deep.equal({ objekte: 2, instanzen: ['history.0'] });
+        // geschrieben wird das ganze Objekt mit setObject; der Eintrag steht auf null (= löschen), der andere bleibt
         expect(a.geschrieben).to.deep.equal([
-            [o1._id, { common: { custom: { 'history.0': null } } }],
+            [o1._id, { _id: o1._id, common: { custom: { 'history.0': null, 'influxdb.0': { enabled: true, changesOnly: true } } }, native: { historyRegistered: 'influxdb.0' } }],
             // die Marke zeigte auf die entfernte Instanz: zurückgesetzt, damit später neu angemeldet werden kann
-            [o3._id, { common: { custom: { 'history.0': null } }, native: { historyRegistered: '' } }],
+            [o3._id, { _id: o3._id, common: { custom: { 'history.0': null } }, native: { historyRegistered: '' } }],
         ]);
         expect(a.meldungen).to.have.length(1);
         expect(a.meldungen[0]).to.match(/history\.0 from 2 state/);
+    });
+
+    it('aufraeumen: andere Schlüssel gehen unverändert mit; hat sich das Objekt inzwischen geändert, bleibt es', async () => {
+        const o = objekt({ 'history.0': { ...alt }, 'sql.0': null, meinSkript: { merke: 1 } });
+        const a = adapter([o], da);
+        await au.aufraeumen(a);
+        expect(a.geschrieben[0][1].common.custom).to.deep.equal({ 'history.0': null, 'sql.0': null, meinSkript: { merke: 1 } });
+        // zwischen Sicht und Schreiben hat der Nutzer den Eintrag geändert: nichts schreiben
+        const b = adapter([objekt({ 'history.0': { ...alt } })], da);
+        b.getForeignObjectAsync = async () => objekt({ 'history.0': { ...alt, retention: 86400 } });
+        expect((await au.aufraeumen(b)).objekte).to.equal(0);
+        expect(b.geschrieben).to.have.length(0);
     });
 
     it('aufraeumen: ohne gelesene Instanzliste und bei Lesefehler passiert nichts', async () => {

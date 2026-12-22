@@ -50,6 +50,22 @@ describe('Datenwache: Hinweis bilden', () => {
         expect(dw.pruefen(ok)).to.equal(null);
     });
 
+    it('kein falscher Hinweis: Client-ID und Gerätename unterscheiden sich nur in der Schreibweise oder ganz, die Zahl stimmt', () => {
+        // in der Testinstanz gesehen: Client "Sim_Buero", Gerät "Sim Buero"
+        const schreibweise = intern({
+            nachrichten: 9,
+            clients: [{ name: 'Sim_Buero', seitMs: 10 * MIN }, { name: 'sim_wohnen_AB12', seitMs: 10 * MIN }],
+            geraete: [{ name: 'Sim Buero', gemeldet: true, werte: true, seitErsterMs: 9 * MIN }, { name: 'Sim Wohnen', gemeldet: true, werte: true, seitErsterMs: 9 * MIN }],
+        });
+        expect(dw.pruefen(schreibweise)).to.equal(null);
+        // ganz anderer Name, aber ein Modul und ein meldendes Gerät: kein Befund
+        const anders = intern({ nachrichten: 9, clients: [{ name: 'esp-1234', seitMs: 10 * MIN }], geraete: [{ name: 'Wohnen', gemeldet: true, werte: true, seitErsterMs: 9 * MIN }] });
+        expect(dw.pruefen(anders)).to.equal(null);
+        // zwei Module, nur eines meldet: das stumme wird genannt
+        const eins = intern({ nachrichten: 9, clients: [{ name: 'Wohnen', seitMs: 10 * MIN }, { name: 'Buero', seitMs: 10 * MIN }], geraete: [{ name: 'Wohnen', gemeldet: true, werte: true, seitErsterMs: 9 * MIN }] });
+        expect(dw.pruefen(eins).code).to.equal('clientSilent:Buero');
+    });
+
     it('Modul meldet sich, aber ohne Werte der Anlage: Stecker, Strom, info.online', () => {
         const h = dw.pruefen(
             intern({

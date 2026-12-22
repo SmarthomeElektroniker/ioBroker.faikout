@@ -325,7 +325,7 @@ class Faikout extends utils.Adapter {
             if (this.verbund) {
                 this.verbund.takt().catch(e => this.log.warn(`Outdoor units: ${e.message}`));
             }
-            if (this.abtauen) {
+            if (this.abtauen && !this.stopping) {
                 this.abtauen.takt().catch(e => this.log.debug(`Defrost log: ${e.message}`));
             }
             if (this.datenwache && !this.stopping) {
