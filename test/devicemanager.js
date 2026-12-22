@@ -674,7 +674,7 @@ describe('Device-Manager: Karte', () => {
         expect(a.geraetId('Wohnzimmer AC')).to.equal('Wohnzimmer_AC');
         a.FORBIDDEN_CHARS = /[^._\-/ :!#$%&()+=@^{}|~\p{Ll}\p{Lu}\p{Nd}]+/gu;
         expect(a.geraetId('Wohnzimmer AC')).to.equal('Wohnzimmer_AC');
-        expect(a.geraetId('Daikin_1OG')).to.equal('Daikin_1OG');
+        expect(a.geraetId('Klima_1OG')).to.equal('Klima_1OG');
         expect(a.geraetId('faik-attic')).to.equal('faik-attic');
         expect(a.geraetId('Büro Süd')).to.equal('Büro_Süd');
         expect(a.geraetId('Küche☀️1')).to.equal('Küche_1');
