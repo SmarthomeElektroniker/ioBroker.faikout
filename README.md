@@ -319,7 +319,7 @@ guide exists in [English](docs/en/README.md) and [German](docs/de/README.md).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 1.3.0 (2026-12-22)
 - New: **cold guard and heat guard** (tab "Guards", off by default). Per air conditioner: room temperature data
   point (or the room temperature the unit reports), limit and duration; optional only during one temperature level,
   optional window contact. One message per cold or heat phase (log, ioBroker notification, data points
