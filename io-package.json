@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "faikout",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "titleLang": {
       "en": "Faikout",
       "de": "Faikout",
@@ -75,6 +75,19 @@
       }
     ],
     "news": {
+      "1.3.1": {
+        "en": "Compressor speed with newer module firmware (#26): the module reports “compfreq” (Hz or rpm) instead of “comp”. The adapter detects the unit and continues “status.comp” with it, so learning the fan speeds, estimated defrost cycles and the multi split assignment work again. Modules that only report “comp” behave as before",
+        "de": "Verdichterdrehzahl bei neuerer Modul-Firmware (#26): Das Modul meldet „compfreq“ (Hz oder 1/min) statt „comp“. Der Adapter erkennt die Einheit und führt „status.comp“ damit weiter; das Lernen der Lüfterdrehzahlen, geschätzte Abtauphasen und die Multisplit-Zuordnung funktionieren damit wieder. Module, die nur „comp“ melden, verhalten sich wie bisher",
+        "ru": "Частота вращения компрессора с более новой прошивкой модуля (#26): модуль передаёт «compfreq» (Гц или об/мин) вместо «comp». Адаптер распознаёт единицу измерения и продолжает вести «status.comp»; обучение частотам вентилятора, оценка циклов оттаивания и сопоставление мультисплит-систем снова работают. Модули, передающие только «comp», работают как прежде",
+        "pt": "Rotação do compressor com firmware mais recente do módulo (#26): o módulo comunica “compfreq” (Hz ou rpm) em vez de “comp”. O adaptador reconhece a unidade e continua “status.comp” com esse valor; a aprendizagem das rotações do ventilador, as descongelações estimadas e a atribuição multisplit voltam a funcionar. Os módulos que só comunicam “comp” funcionam como antes",
+        "nl": "Compressortoerental bij nieuwere modulefirmware (#26): de module meldt “compfreq” (Hz of tpm) in plaats van “comp”. De adapter herkent de eenheid en werkt “status.comp” daarmee verder bij; het leren van de ventilatortoerentallen, geschatte ontdooicycli en de multisplit-toewijzing werken weer. Modules die alleen “comp” melden, gedragen zich als voorheen",
+        "fr": "Régime du compresseur avec un firmware de module plus récent (#26) : le module transmet « compfreq » (Hz ou tr/min) au lieu de « comp ». L’adaptateur reconnaît l’unité et continue d’alimenter « status.comp » ; l’apprentissage des vitesses du ventilateur, les dégivrages estimés et l’affectation multisplit fonctionnent à nouveau. Les modules qui ne transmettent que « comp » se comportent comme avant",
+        "it": "Numero di giri del compressore con firmware del modulo più recente (#26): il modulo trasmette “compfreq” (Hz o giri/min) invece di “comp”. L’adattatore riconosce l’unità e continua ad aggiornare “status.comp”; l’apprendimento delle velocità del ventilatore, gli sbrinamenti stimati e l’assegnazione multisplit funzionano di nuovo. I moduli che trasmettono solo “comp” si comportano come prima",
+        "es": "Régimen del compresor con firmware más reciente del módulo (#26): el módulo comunica “compfreq” (Hz o rpm) en lugar de “comp”. El adaptador reconoce la unidad y sigue actualizando “status.comp”; el aprendizaje de las velocidades del ventilador, las descongelaciones estimadas y la asignación multisplit vuelven a funcionar. Los módulos que solo comunican “comp” se comportan como antes",
+        "pl": "Prędkość obrotowa sprężarki z nowszym oprogramowaniem modułu (#26): moduł zgłasza „compfreq” (Hz lub obr./min) zamiast „comp”. Adapter rozpoznaje jednostkę i nadal aktualizuje „status.comp”; uczenie się prędkości wentylatora, szacowane cykle odszraniania i przypisanie multisplit znów działają. Moduły zgłaszające tylko „comp” działają jak dotychczas",
+        "uk": "Частота обертання компресора з новішою прошивкою модуля (#26): модуль передає «compfreq» (Гц або об/хв) замість «comp». Адаптер розпізнає одиницю вимірювання й далі оновлює «status.comp»; навчання частот вентилятора, оцінка циклів розморожування та зіставлення мультиспліт-систем знову працюють. Модулі, що передають лише «comp», працюють як раніше",
+        "zh-cn": "较新模块固件的压缩机转速（#26）：模块上报“compfreq”（Hz 或 rpm）而不再上报“comp”。适配器会识别单位并据此继续更新“status.comp”，因此风扇转速学习、除霜估算和多联机分配重新可用。仅上报“comp”的模块行为不变"
+      },
       "1.3.0": {
         "en": "New: cold and heat guard per air conditioner (tab “Guards”, off by default), defrost log (data points “defrost.*”), overview for several units in “Rooms & schedules”, temperature levels with “Powerful when the level starts”, optional fan run-on after dehumidifying, data point “info.setupHint” when no data arrive, complete data point list in the documentation. Fixed: schedule level “Off” no longer sends a power limit to a unit that is off; recording entries of a history instance that does not exist are removed (#24); target range of new devices applies at once. Type detector: “info.unreachable” and “info.acUnreachable” (#23). Efficiency: airflow follows the real fan speed",
         "de": "Neu: Kälte- und Hitzewächter je Klimaanlage (Reiter „Wächter“, ab Werk aus), Aufzeichnung der Abtauphasen (Datenpunkte „defrost.*“), Übersicht bei mehreren Geräten in „Räume & Zeitpläne“, Temperaturstufen mit „Powerful beim Start der Stufe“, optionaler Lüfternachlauf nach dem Entfeuchten, Datenpunkt „info.setupHint“, wenn keine Daten ankommen, vollständige Datenpunktliste in der Doku. Behoben: Die Planstufe „Aus“ sendet keine Leistungsgrenze mehr an eine ausgeschaltete Anlage; Aufzeichnungs-Einträge einer nicht vorhandenen History-Instanz werden entfernt (#24); der Sollwertbereich neuer Geräte gilt sofort. Type-Detector: „info.unreachable“ und „info.acUnreachable“ (#23). Effizienz: Der Luftstrom folgt der echten Lüfterdrehzahl",
