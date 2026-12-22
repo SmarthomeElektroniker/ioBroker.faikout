@@ -81,6 +81,11 @@ class Faikout extends utils.Adapter {
          * `geraete`, weil die Discovery vor der ersten Statusmeldung eintreffen kann.
          */
         this.einheiten = new Map();
+        /**
+         * Sollwertbereich aus der HA-Discovery fuer Geraete, die es noch nicht gibt: Das Modul sendet die
+         * Discovery gleich nach dem Anmelden, die erste Statusmeldung erst danach (klimaConfig()).
+         */
+        this.grenzenVorab = new Map();
 
         /** Geraete, fuer die schon vor ausgeschaltetem ha.enable gewarnt wurde (einmal je Lauf). */
         this.haWarnung = new Set();
@@ -838,6 +843,9 @@ class Faikout extends utils.Adapter {
         }
         if (g) {
             g.grenzen = grenzen;
+        } else {
+            // neues Geraet: merken, bis die erste Statusmeldung das Geraet anlegt (werteUebernehmen)
+            this.grenzenVorab.set(id, grenzen);
         }
 
         const stateId = `${id}.control.target`;
@@ -931,7 +939,7 @@ class Faikout extends utils.Adapter {
                 // Die Zaehlerstaende muessen den Adapter-Neustart ueberleben, sonst faengt
                 // jede Zaehlung wieder bei null an.
                 zaehler: (alt && alt.native && alt.native.zaehler) || {},
-                grenzen: (alt && alt.native && alt.native.grenzen) || null,
+                grenzen: this.grenzenVorab.get(id) || (alt && alt.native && alt.native.grenzen) || null,
                 // Zeitpunkt der letzten Sicherung von native.zaehler und ob seitdem etwas dazukam.
                 gesichert: Date.now(),
                 zaehlerGeaendert: false,
@@ -946,6 +954,7 @@ class Faikout extends utils.Adapter {
             const gemerkt = (alt && alt.native && alt.native.einheiten) || {};
             this.einheiten.set(id, { ...gemerkt, ...(this.einheiten.get(id) || {}) });
             this.geraete.set(id, g);
+            this.grenzenVorab.delete(id);
             await this.extendObject(id, {
                 type: 'device',
                 common: { name: geraetName },
@@ -1718,7 +1727,10 @@ class Faikout extends utils.Adapter {
      * @returns {string} ID-taugliche Schreibweise
      */
     geraetId(name) {
-        return name.replace(/[\s.\][*,;'"`<>\\?]+/g, '_');
+        const id = name.replace(/[\s.\][*,;'"`<>\\?]+/g, '_');
+        // dazu alles, was ioBroker in Objekt-IDs nicht zulaesst (der Name kommt von aussen, aus dem MQTT-Topic).
+        // Der js-controller ersetzte solche Zeichen beim Anlegen ohnehin - so stimmt die ID von Anfang an.
+        return this.FORBIDDEN_CHARS instanceof RegExp ? id.replace(this.FORBIDDEN_CHARS, '_') : id;
     }
 
     // ---------------------------------------------------------------- MQTT hinaus

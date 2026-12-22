@@ -648,6 +648,39 @@ describe('Device-Manager: Karte', () => {
         expect([s.min, s.max, s.step, s.falseText, s.trueText]).to.eql([18, 30, 1, '18', '30']);
     });
 
+    it('neues Geraet: die Discovery kommt VOR der ersten Statusmeldung - der Sollwertbereich gilt trotzdem sofort', async () => {
+        // Das Modul sendet seine Discovery gleich nach dem Anmelden am Broker, die erste Statusmeldung danach.
+        // Bis 1.2.9 ging der Bereich dabei verloren (kein Geraet, kein Objekt) und kam erst mit dem naechsten
+        // Neuverbinden des Moduls.
+        const a = proxyquire('../main', { '@iobroker/adapter-core': { Adapter: Attrappe } })({});
+        a.broker = { publish: async () => true };
+        a.onMqtt(
+            'homeassistant/climate/Wohnzimmer AC/config',
+            Buffer.from(JSON.stringify({ avty_t: 'state/Wohnzimmer AC', min_temp: 18, max_temp: 31, temp_step: 0.5 })),
+        );
+        await warte();
+        expect(a.objekte.has('Wohnzimmer_AC.control.target')).to.equal(false);
+        a.onMqtt('state/Wohnzimmer AC', Buffer.from(JSON.stringify(MELDUNG)));
+        await warte();
+        const c = a.objekte.get('Wohnzimmer_AC.control.target').common;
+        expect([c.min, c.max, c.step]).to.eql([18, 31, 0.5]);
+        expect(a.geraete.get('Wohnzimmer_AC').grenzen).to.eql({ min: 18, max: 31, step: 0.5 });
+        expect(a.grenzenVorab.has('Wohnzimmer_AC')).to.equal(false);
+    });
+
+    it('Geraete-ID: was ioBroker in Objekt-IDs nicht zulaesst (FORBIDDEN_CHARS), wird ersetzt; uebliche Namen bleiben', () => {
+        const a = proxyquire('../main', { '@iobroker/adapter-core': { Adapter: Attrappe } })({});
+        // ohne die Konstante des js-controllers (Attrappe): wie bisher
+        expect(a.geraetId('Wohnzimmer AC')).to.equal('Wohnzimmer_AC');
+        a.FORBIDDEN_CHARS = /[^._\-/ :!#$%&()+=@^{}|~\p{Ll}\p{Lu}\p{Nd}]+/gu;
+        expect(a.geraetId('Wohnzimmer AC')).to.equal('Wohnzimmer_AC');
+        expect(a.geraetId('Daikin_1OG')).to.equal('Daikin_1OG');
+        expect(a.geraetId('faik-attic')).to.equal('faik-attic');
+        expect(a.geraetId('Büro Süd')).to.equal('Büro_Süd');
+        expect(a.geraetId('Küche☀️1')).to.equal('Küche_1');
+        expect(a.geraetId('a§b€c')).to.equal('a_b_c');
+    });
+
     it('Sollwertbereich aus der Discovery bleibt, wenn die Objekte beim naechsten Lauf neu angelegt werden', async () => {
         const a = await adapterMitGeraet();
         await a.klimaConfig(
