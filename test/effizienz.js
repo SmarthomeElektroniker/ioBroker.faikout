@@ -122,6 +122,27 @@ describe('Effizienz: Luftstrom', () => {
         });
     });
 
+    it('feste Stufe: die Unsicherheit des Luftstroms wächst mit der Streuung der Drehzahl dieser Stufe (10 … 30 %)', () => {
+        const k = luftstrom.kennlinie(FVXM35A.luftstromHeizen, null, 'heizen');
+        let ruhig = {};
+        let weit = {};
+        for (let i = 0; i < 60; i++) {
+            ruhig = luftstrom.lernen(ruhig, 'MH', 750);
+            weit = luftstrom.lernen(weit, 'MH', [650, 750, 950][i % 3]);
+        }
+        expect(luftstrom.streuung(ruhig.MH)).to.equal(0);
+        expect(luftstrom.streuung(weit.MH)).to.be.closeTo(0.2, 1e-9);
+        expect(luftstrom.streuung(undefined)).to.equal(0);
+        const u = d => luftstrom.bestimmen({ fan: 'mediumHigh', rpm: 750, werte: k.werte, drehzahlen: d }).unsicherheit;
+        expect(u(ruhig)).to.equal(0.1);
+        expect(u(weit)).to.be.closeTo(0.2, 1e-9);
+        let extrem = {};
+        for (let i = 0; i < 60; i++) {
+            extrem = luftstrom.lernen(extrem, 'MH', [200, 750, 1400][i % 3]);
+        }
+        expect(u(extrem)).to.equal(0.3);
+    });
+
     it('der Bezug einer Stufe ist die typische Drehzahl über lange Zeit, nicht die zuletzt gefahrene', () => {
         let d = {};
         for (let i = 0; i < 600; i++) {
