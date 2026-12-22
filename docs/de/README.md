@@ -196,6 +196,20 @@ zurücksetzen“ verwirft sie wieder. Benutzt der Wochenplan des Geräts dabei S
 Vorlage nicht gibt, fragt die Seite vorher je Stufe nach dem Ersatz (vorgeschlagen wird die Stufe der
 Vorlage mit der nächstliegenden Temperatur); der Plan wird damit beim „Speichern“ umgeschrieben.
 
+**Powerful (Turbo) beim Start der Stufe:** Meldet eine Anlage `control.powerful`, zeigt die Stufenkarte
+diesen Haken (ab Werk aus; bestehende Pläne ändern sich nicht). Ist er gesetzt, schaltet der Adapter
+Powerful **einmal** ein, sobald der Wochenplan in die Stufe wechselt und die Anlage in deren Betriebsart
+läuft. Er hält es nicht: Die Anlage beendet Powerful nach etwa 20 Minuten selbst. In dieser Zeit sendet der
+Adapter als Leistungsgrenze 100 % – eine Grenze und Powerful widersprächen sich –, danach regelt die
+Bedarfsregelung wieder. Powerful, Econo und der leise Betrieb des Außengeräts schließen sich an der Anlage
+gegenseitig aus (es gilt, was zuletzt gewählt wurde); den Sparbetrieb fasst der Adapter dabei nicht an.
+Handeingriff, Frostschutz, ein laufender Feuchteeingriff und „Faikout-Modul regelt selbst“ gehen vor.
+
+**Mehrere Geräte:** Ab zwei Geräten beginnt der Reiter mit einer Übersicht (Name, Wochenplan aktiv oder
+aus, geltende Stufe); ein Klick springt zum Gerät. Jedes Gerät ist ein eigener Block mit seinem Namen im
+Kopf. „Raumsensor und Schutz“ lässt sich je Gerät auf- und zuklappen und ist bei mehreren Geräten
+zunächst zu.
+
 ### Sensorquellen und Frostschutz
 
 Für Außentemperatur, Raumtemperatur und Luftfeuchte wählbar:
@@ -230,8 +244,52 @@ Feuchte-Grenzen gelten erst mit „Speichern“; ein Wochenplan am Gerät wirkt 
 - **Feuchte und Taupunkt:** ΔTP ist der Abstand zwischen Raumtemperatur und Taupunkt. Wird er zu
   klein oder die Feuchte zu hoch, schaltet der Adapter auf Entfeuchten, senkt beim Kühlen das Ziel
   um 1 K oder meldet nur – je nach Einstellung, mit Mindestlaufzeit und Pause.
+  **Lüfternachlauf** (Feineinstellungen im Reiter *Regelung*, ab Werk 0 = aus): Nach einem Entfeuchten läuft
+  die Anlage die eingestellte Zeit (höchstens 60 min) im Lüfterbetrieb weiter, damit der Wärmetauscher
+  trocknet, und kehrt dann zu dem zurück, was vorher galt (Stufe des Plans bzw. die Betriebsart von vorher).
+  Der Nachlauf übersteht einen Neustart, läuft innerhalb der Pause und entfällt, wenn der Plan die Anlage
+  ausschaltet oder heizen will, bei Handeingriff, Frostschutz, laufendem Solarüberschuss, „Faikout-Modul
+  regelt selbst“ und – im Multisplit – solange ein anderes Innengerät am selben Außengerät heizt.
 - **Feiertage:** An Feiertagen kann der Sonntagsplan gelten (bundesweite deutsche Feiertage und
   eigene Daten).
+
+### Kälte- und Hitzewächter
+
+Der Reiter **Wächter** beobachtet je Klimaanlage eine Raumtemperatur – unabhängig von der Regelung, also
+auch im Probelauf oder ganz ohne Regelung. Ab Werk ist alles aus; erst der Schalter des Reiters und der
+Haken in einer Zeile schalten einen Wächter ein.
+
+- **Zeile:** Klimaanlage, Datenpunkt der Raumtemperatur (leer = die Raumtemperatur, die die Anlage meldet),
+  Kältewächter „zu kalt unter … °C länger als … Minuten“, Hitzewächter „zu warm über … °C länger als …
+  Minuten“. Mehrere Zeilen je Anlage sind möglich, zum Beispiel „unter 18 °C sofort“ und „unter 19,5 °C
+  länger als 20 Minuten, nur während der Stufe Komfort“.
+- **Meldung:** eine je Kälte- bzw. Hitzephase – als Warnung im Log, als ioBroker-Benachrichtigung (Admin,
+  mit dem Adapter notification-manager auch als Push oder E-Mail) und in `<Gerät>.guard.cold`/`heat`
+  (`true`, solange die Phase dauert), `state`, `message`, `lastTrigger`, `temperature`. Scharf ist der
+  Wächter wieder, wenn der Raum 0,5 °C jenseits der Grenze liegt.
+- **Eingriff (nur mit „Melden und Klimaanlage einschalten“):** Der Adapter schaltet genau diese Anlage ein
+  und stellt sie, falls nötig, auf Heizen (Kälte) bzw. Kühlen (Hitze). Sollwert und Leistungsgrenze bleiben,
+  wie sie sind; **den Probelauf und andere Einstellungen fasst der Wächter nie an.** Für die Regelung ist
+  das ein Handeingriff (Plan und Stufen warten wie nach einer Bedienung von Hand). Ist die Anlage eine
+  Stunde später wieder aus und der Raum noch jenseits der Grenze, schaltet er erneut ein.
+- **Lüften:** Ein Fensterkontakt (optional) hält beide Wächter der Zeile an, solange das Fenster offen
+  ist. Ohne Kontakt erkennt der Kältewächter Stoßlüften am schnellen Temperatursturz (1 °C in 10 Minuten).
+  Danach wartet er die eingestellte Zeit (Vorgabe 30 Minuten), bevor er wieder zählt.
+- **Sensor:** Viele Sensoren melden nur bei Änderung; ein Wert gilt deshalb bis zu 24 Stunden. Fehlt er
+  länger, zeigt `state` den Wert `noSensor`, und es wird nichts ausgelöst.
+
+Der Frostschutz der Regelung (Abschnitt „Sensorquellen und Frostschutz“) bleibt davon unberührt.
+
+### Abtauphasen
+
+Der Adapter zeichnet jede Abtauphase auf: Beginn, Dauer, Außentemperatur zu Beginn, Heizzeit seit der
+vorigen Phase, Strom der Phase (aus der gemeldeten Leistung) sowie Anzahl und Dauer je Tag – unter
+`<Gerät>.defrost.*`, die letzten 50 Phasen in `listJson`. Bei Innengeräten, die im Reiter *Multisplit*
+einem Außengerät zugeordnet sind, wird einmal je Außengerät gezählt (`outdoorUnits.<Anlage>.defrost.*`).
+Quelle ist zuerst die Meldung des Moduls (`action` = `defrosting` bzw. `antifreeze`), sonst die Schätzung
+aus den Messwerten (die Anlage heizt, der Verdichter läuft, das Register ist kälter als die Raumluft);
+`source` nennt, woher die letzte Phase stammt. Es gibt bewusst keine Warnung bei häufigem Abtauen: Zwischen
+0 und 5 °C und bei feuchter Luft ist das normal.
 
 ## 4. Gerätekarten
 
@@ -353,6 +411,9 @@ Anzeige; bedient wird über die übrigen Bausteine oder die Gerätekarte. Als At
 Geräteobjekt, z. B. `faikout.0.Wohnzimmer`.
 
 ## 8. Datenpunkte
+
+Die vollständige Liste aller Datenpunkte mit Bedeutung, Einheit und Zugriff steht in
+[datenpunkte.md](datenpunkte.md).
 
 Alles, was die Oberfläche zeigt, steht auch als Datenpunkt unter `<Gerät>.regulation.*` bereit, unter
 den Kanälen `demand` (Leistungsgrenze), `schedule` (Wochenplan), `humidity` (Feuchte), `manual`

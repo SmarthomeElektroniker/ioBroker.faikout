@@ -56,6 +56,18 @@ Objects are grouped per device:
   `acUnreachable` = not (`up` and `online`) (module or air conditioner not reachable). Both are `true` as soon
   as the module is gone, whichever of them a tool picks; `online` itself keeps its last value then. At adapter
   start and stop `up` is set to `false` (and both data points to `true`) until the module reports again.
+- `<device>.defrost.*` — log of the defrost cycles: start, duration, outside temperature, heating time since
+  the previous cycle, electricity, count and duration per day, the last 50 cycles as JSON. On a multi split
+  once per outdoor unit (`outdoorUnits.<unit>.defrost.*`).
+- `<device>.guard.*` — cold and heat guard (only when enabled): `cold`, `heat`, `state`, `message`,
+  `lastTrigger`, `temperature`.
+- `info.setupHint` (instance) — empty while the modules deliver data. Otherwise it says what is wrong and
+  what to do: no module connected to the broker of the adapter, connected to an external broker without any
+  message of a module, a module connected but silent, or a module reporting without values of the air
+  conditioner. The text is written to the log once, not at every restart.
+
+The complete list of all data points with meaning, unit and access: [English](docs/en/datapoints.md) ·
+[Deutsch](docs/de/datenpunkte.md).
 
 ## Setup
 
@@ -225,7 +237,13 @@ it would do, but sends nothing. Instances from older versions keep their dry run
   module.
 - **Humidity and dew point**, **manual override** (schedule and temperature levels wait after someone used the
   remote control; "End manual override" on the card ends the wait) and **public holidays** are set
-  once for all units.
+  once for all units. After dehumidifying, an optional **fan run-on** dries the heat exchanger.
+- **Cold and heat guard** (tab "Guards", off by default): reports when a room stays below or above a limit
+  for too long and, if you choose so, switches this one air conditioner on. Independent of the climate
+  control; it never changes the dry run or any other setting. Airing is recognised (window contact or fast
+  temperature drop).
+- **Powerful in a temperature level**: a level can switch Powerful on once when it starts (only for units
+  that report `powerful`).
 - **Copy, paste, reset**: below every chart of the settings (curve, temperature levels, humidity,
   weekly schedule) the content can be copied, pasted at another unit or in the template, and reset
   to the template or the factory default – with a short-lived "Undo".
