@@ -329,6 +329,26 @@ describe('Multisplit-Gruppe: Simulator (main.js + mehrere Anlagen)', function ()
         expect(x.gast.demand).to.equal(x.wohn.demand);
     });
 
+    it('gruppeHeizt: nur ein ANDERES, eingeschaltetes Innengerät derselben Gruppe im Heizbetrieb zählt (Lüfternachlauf)', async () => {
+        const { a, uhr } = aufbau({ regelAktiv: true, regelProbelauf: true, ...GARTEN(['Wohnzimmer', 'Buero']) });
+        const x = dreiGeraete();
+        await laufenAlle(a, uhr, x.alle, 1);
+        const stand = (id, werte) => Object.assign(a.regelung.geraete.get(id).eingang, werte);
+        stand('Wohnzimmer', { power: true, mode: 'cool' });
+        stand('Buero', { power: true, mode: 'heat' });
+        expect(a.regelung.gruppeHeizt('Wohnzimmer')).to.equal(true);
+        expect(a.regelung.gruppeHeizt('Buero')).to.equal(false); // es heizt nur es selbst
+        stand('Buero', { power: false });
+        expect(a.regelung.gruppeHeizt('Wohnzimmer')).to.equal(false);
+        stand('Buero', { power: true, mode: 'heat_cool', heat: true });
+        expect(a.regelung.gruppeHeizt('Wohnzimmer')).to.equal(true);
+        // Gerät ohne Gruppe (Single-Split)
+        const einzeln = [...a.regelung.geraete.keys()].find(id => !a.regelung.gruppeVon(id));
+        if (einzeln) {
+            expect(a.regelung.gruppeHeizt(einzeln)).to.equal(false);
+        }
+    });
+
     it('Strategie "Auto" (Vortag): Zaehler des Aussengeraets und Summe der Bezugsleistungen', async () => {
         const config = { regelAktiv: true, regelProbelauf: false, regelStrategie: 'vortag', regelVortagZuschlag: 0 };
         const { a, uhr } = aufbau({ ...config, ...GARTEN(['Wohnzimmer', 'Buero']) });

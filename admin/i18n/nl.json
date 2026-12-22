@@ -350,5 +350,7 @@
   "guardWindow": "Datapunt raamcontact (optioneel)",
   "guardWindowHelp": "Open (true, een getal boven 0 of “open”) pauzeert beide bewakingen van deze rij.",
   "guardVentMinutes": "Wachten na het luchten (minuten)",
-  "guardVentHelp": "Luchten wordt herkend aan het raamcontact of, zonder contact, aan een snelle temperatuurdaling (1 °C in 10 minuten). De koudebewaking wacht dan zo lang voordat ze weer telt. 0 = temperatuurdaling niet herkennen."
+  "guardVentHelp": "Luchten wordt herkend aan het raamcontact of, zonder contact, aan een snelle temperatuurdaling (1 °C in 10 minuten). De koudebewaking wacht dan zo lang voordat ze weer telt. 0 = temperatuurdaling niet herkennen.",
+  "labelFeuchteNachlauf": "Naloop van de ventilator na het ontvochtigen (min)",
+  "helpFeuchteNachlauf": "0 = uit. Na de maatregel “ontvochtigen” draait de airco zo lang in ventilatormodus om de warmtewisselaar te drogen en keert dan terug naar wat eerder gold. Niet als er verwarmd moet worden, bij handbediening of vorstbeveiliging."
 }

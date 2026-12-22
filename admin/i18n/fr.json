@@ -350,5 +350,7 @@
   "guardWindow": "Point de données du contact de fenêtre (facultatif)",
   "guardWindowHelp": "Ouvert (true, un nombre supérieur à 0 ou « open ») suspend les deux surveillances de cette ligne.",
   "guardVentMinutes": "Attendre après l’aération (minutes)",
-  "guardVentHelp": "L’aération est reconnue par le contact de fenêtre ou, sans contact, par une chute rapide de température (1 °C en 10 minutes). La surveillance du froid attend alors cette durée avant de compter à nouveau. 0 = ne pas reconnaître la chute de température."
+  "guardVentHelp": "L’aération est reconnue par le contact de fenêtre ou, sans contact, par une chute rapide de température (1 °C en 10 minutes). La surveillance du froid attend alors cette durée avant de compter à nouveau. 0 = ne pas reconnaître la chute de température.",
+  "labelFeuchteNachlauf": "Post-ventilation après la déshumidification (min)",
+  "helpFeuchteNachlauf": "0 = désactivé. Après la mesure « déshumidifier », l’appareil fonctionne pendant cette durée en mode ventilation pour sécher l’échangeur, puis revient à ce qui s’appliquait avant. Pas s’il faut chauffer, en commande manuelle ou en protection antigel."
 }

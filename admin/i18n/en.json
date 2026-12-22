@@ -350,5 +350,7 @@
   "guardWindow": "Window contact data point (optional)",
   "guardWindowHelp": "Open (true, a number above 0 or “open”) pauses both guards of this row.",
   "guardVentMinutes": "Wait after airing (minutes)",
-  "guardVentHelp": "Airing is recognised by the window contact or, without one, by a fast temperature drop (1 °C within 10 minutes). The cold guard then waits this long before it counts again. 0 = do not recognise a temperature drop."
+  "guardVentHelp": "Airing is recognised by the window contact or, without one, by a fast temperature drop (1 °C within 10 minutes). The cold guard then waits this long before it counts again. 0 = do not recognise a temperature drop.",
+  "labelFeuchteNachlauf": "Fan run-on after dehumidifying (min)",
+  "helpFeuchteNachlauf": "0 = off. After the measure “dehumidify” the unit runs in fan mode for this time to dry the heat exchanger, then returns to what applied before. Not while heating is needed, during manual operation or frost protection."
 }

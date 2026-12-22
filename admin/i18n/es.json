@@ -350,5 +350,7 @@
   "guardWindow": "Punto de datos del contacto de ventana (opcional)",
   "guardWindowHelp": "Abierto (true, un número mayor que 0 u “open”) pausa las dos vigilancias de esta fila.",
   "guardVentMinutes": "Esperar tras ventilar (minutos)",
-  "guardVentHelp": "La ventilación se reconoce por el contacto de ventana o, sin él, por una caída rápida de temperatura (1 °C en 10 minutos). La vigilancia de frío espera entonces este tiempo antes de volver a contar. 0 = no reconocer la caída de temperatura."
+  "guardVentHelp": "La ventilación se reconoce por el contacto de ventana o, sin él, por una caída rápida de temperatura (1 °C en 10 minutos). La vigilancia de frío espera entonces este tiempo antes de volver a contar. 0 = no reconocer la caída de temperatura.",
+  "labelFeuchteNachlauf": "Ventilador tras la deshumidificación (min)",
+  "helpFeuchteNachlauf": "0 = apagado. Tras la medida “deshumidificar” el equipo funciona este tiempo en modo ventilador para secar el intercambiador y luego vuelve a lo que regía antes. No si hay que calentar, con manejo manual o protección antihielo."
 }

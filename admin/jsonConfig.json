@@ -1181,7 +1181,7 @@
                                 ]
                             }
                         ],
-                        "geaendert": "Number(data.regelTotband ?? 0.3) !== 0.3 || Number(data.regelProzentProK ?? 10) !== 10 || Number(data.regelBand ?? 0.5) !== 0.5 || Number(data.regelVortagMin ?? 40) !== 40 || Number(data.regelVortagMax ?? 95) !== 95 || Number(data.regelFeuchteMinLauf ?? 20) !== 20 || Number(data.regelFeuchtePause ?? 30) !== 30",
+                        "geaendert": "Number(data.regelTotband ?? 0.3) !== 0.3 || Number(data.regelProzentProK ?? 10) !== 10 || Number(data.regelBand ?? 0.5) !== 0.5 || Number(data.regelVortagMin ?? 40) !== 40 || Number(data.regelVortagMax ?? 95) !== 95 || Number(data.regelFeuchteMinLauf ?? 20) !== 20 || Number(data.regelFeuchtePause ?? 30) !== 30 || Number(data.regelFeuchteNachlauf ?? 0) !== 0",
                         "items": {
                             "regelProbelauf": {
                                 "type": "checkbox",
@@ -1279,6 +1279,19 @@
                                 "lg": 3,
                                 "xl": 3,
                                 "default": 30
+                            },
+                            "regelFeuchteNachlauf": {
+                                "type": "number",
+                                "label": "labelFeuchteNachlauf",
+                                "help": "helpFeuchteNachlauf",
+                                "min": 0,
+                                "max": 60,
+                                "xs": 12,
+                                "sm": 12,
+                                "md": 6,
+                                "lg": 6,
+                                "xl": 6,
+                                "default": 0
                             }
                         }
                     }

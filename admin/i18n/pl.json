@@ -350,5 +350,7 @@
   "guardWindow": "Punkt danych kontaktu okiennego (opcjonalnie)",
   "guardWindowHelp": "Otwarte (true, liczba większa od 0 lub „open”) wstrzymuje oba nadzory w tym wierszu.",
   "guardVentMinutes": "Czekaj po wietrzeniu (minut)",
-  "guardVentHelp": "Wietrzenie jest rozpoznawane po kontakcie okiennym lub, bez niego, po szybkim spadku temperatury (1 °C w 10 minut). Nadzór zimna czeka wtedy tyle czasu, zanim znów zacznie liczyć. 0 = nie rozpoznawaj spadku temperatury."
+  "guardVentHelp": "Wietrzenie jest rozpoznawane po kontakcie okiennym lub, bez niego, po szybkim spadku temperatury (1 °C w 10 minut). Nadzór zimna czeka wtedy tyle czasu, zanim znów zacznie liczyć. 0 = nie rozpoznawaj spadku temperatury.",
+  "labelFeuchteNachlauf": "Wybieg wentylatora po osuszaniu (min)",
+  "helpFeuchteNachlauf": "0 = wyłączone. Po działaniu „osuszanie” urządzenie pracuje przez ten czas w trybie wentylatora, aby osuszyć wymiennik, a potem wraca do poprzedniego stanu. Nie działa, gdy trzeba grzać, przy obsłudze ręcznej ani ochronie przed zamarzaniem."
 }

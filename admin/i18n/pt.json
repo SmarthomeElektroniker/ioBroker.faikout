@@ -350,5 +350,7 @@
   "guardWindow": "Ponto de dados do contacto de janela (opcional)",
   "guardWindowHelp": "Aberto (true, um número acima de 0 ou “open”) suspende as duas vigilâncias desta linha.",
   "guardVentMinutes": "Esperar após arejar (minutos)",
-  "guardVentHelp": "O arejamento é reconhecido pelo contacto de janela ou, sem ele, por uma queda rápida de temperatura (1 °C em 10 minutos). A vigilância de frio espera então este tempo antes de voltar a contar. 0 = não reconhecer a queda de temperatura."
+  "guardVentHelp": "O arejamento é reconhecido pelo contacto de janela ou, sem ele, por uma queda rápida de temperatura (1 °C em 10 minutos). A vigilância de frio espera então este tempo antes de voltar a contar. 0 = não reconhecer a queda de temperatura.",
+  "labelFeuchteNachlauf": "Ventilador após a desumidificação (min)",
+  "helpFeuchteNachlauf": "0 = desligado. Após a medida “desumidificar” o aparelho funciona este tempo em modo ventilador para secar o permutador e regressa depois ao que valia antes. Não quando é preciso aquecer, em operação manual ou na proteção antigelo."
 }

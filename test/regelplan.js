@@ -244,6 +244,80 @@ describe('Regelung: Feuchte und Taupunkt', () => {
         expect(r.ergebnis.bedarf).to.equal(true);
     });
 
+    it('Lüfternachlauf: ab Werk aus; eingestellt folgt er nur einem wirklichen Entfeuchten und endet nach der Zeit', () => {
+        const kuehl = { power: true, mode: 'cool', heizt: false, erlaubt: true };
+        expect(feuchte.VORGABEN.nachlaufMin).to.equal(0);
+        // ab Werk: kein Nachlauf
+        let r = feuchte.bewerten({ ...kuehl, raum: 25, feuchte: 72 }, k, null, T);
+        r = feuchte.bewerten({ ...kuehl, raum: 25, feuchte: 50 }, k, r.zustand, T + min(20));
+        expect(r.ergebnis.nachlauf).to.equal(false);
+        expect(r.zustand.nachlaufBis).to.equal(0);
+        // 15 min eingestellt
+        const kn = feuchte.konfigPruefen({ nachlaufMin: 15 }).konfig;
+        r = feuchte.bewerten({ ...kuehl, raum: 25, feuchte: 72 }, kn, null, T);
+        expect(r.ergebnis.nachlauf).to.equal(false);
+        r = feuchte.bewerten({ ...kuehl, raum: 25, feuchte: 50 }, kn, r.zustand, T + min(20));
+        expect(r.ergebnis).to.include({ bedarf: false, nachlauf: true });
+        expect(r.ergebnis.grund).to.match(/Lüfter läuft noch 15 min nach/);
+        // der Zustand besteht nur aus Zeitstempeln: ein Neustart setzt den Nachlauf fort
+        expect(r.zustand.nachlaufBis).to.equal(T + min(35));
+        const nachNeustart = JSON.parse(JSON.stringify(r.zustand));
+        r = feuchte.bewerten({ ...kuehl, raum: 25, feuchte: 50 }, kn, nachNeustart, T + min(30));
+        expect(r.ergebnis.nachlauf).to.equal(true);
+        expect(r.ergebnis.grund).to.match(/noch 5 min/);
+        r = feuchte.bewerten({ ...kuehl, raum: 25, feuchte: 50 }, kn, r.zustand, T + min(35));
+        expect(r.ergebnis.nachlauf).to.equal(false);
+        expect(r.zustand.nachlaufBis).to.equal(0);
+        // die Pause zählt weiter ab dem Ende des Entfeuchtens, nicht ab dem Ende des Nachlaufs
+        expect(r.zustand.pauseBis).to.equal(T + min(50));
+    });
+
+    it('Lüfternachlauf: auch nach der Höchstlaufzeit; nicht nach „nur melden“ oder „Ziel senken“', () => {
+        const kn = feuchte.konfigPruefen({ nachlaufMin: 10 }).konfig;
+        const e = { power: true, mode: 'cool', heizt: false, erlaubt: true, raum: 25, feuchte: 80 };
+        let r = feuchte.bewerten(e, kn, null, T);
+        r = feuchte.bewerten(e, kn, r.zustand, T + min(121));
+        expect(r.ergebnis).to.include({ bedarf: false, nachlauf: true });
+        const senken = feuchte.konfigPruefen({ nachlaufMin: 10, massnahme: 'zielSenken' }).konfig;
+        r = feuchte.bewerten(e, senken, null, T);
+        r = feuchte.bewerten({ ...e, feuchte: 50 }, senken, r.zustand, T + min(20));
+        expect(r.ergebnis.nachlauf).to.equal(false);
+        // Anlage heizte: es wurde nur gemeldet, der Wärmetauscher war nie nass
+        const heiz = { ...e, mode: 'heat', heizt: true };
+        r = feuchte.bewerten(heiz, kn, null, T);
+        r = feuchte.bewerten({ ...heiz, feuchte: 50 }, kn, r.zustand, T + min(20));
+        expect(r.ergebnis.nachlauf).to.equal(false);
+    });
+
+    it('Lüfternachlauf endet sofort: Feuchteregelung aus, Anlage soll aus sein, es muss geheizt werden, neues Entfeuchten', () => {
+        const kn = feuchte.konfigPruefen({ nachlaufMin: 30, pauseMin: 5 }).konfig;
+        const kuehl = { power: true, mode: 'cool', heizt: false, erlaubt: true, raum: 25, feuchte: 50 };
+        const start = () => {
+            const r = feuchte.bewerten({ ...kuehl, feuchte: 72 }, kn, null, T);
+            return feuchte.bewerten(kuehl, kn, r.zustand, T + min(20)).zustand;
+        };
+        for (const [name, lage] of [
+            ['aus', { erlaubt: false }],
+            ['Anlage aus', { power: false }],
+            ['heizen', { mode: 'heat', heizt: true }],
+        ]) {
+            const r = feuchte.bewerten({ ...kuehl, ...lage }, kn, start(), T + min(22));
+            expect(r.ergebnis.nachlauf, name).to.equal(false);
+            expect(r.zustand.nachlaufBis, name).to.equal(0);
+        }
+        // nach der (kurzen) Pause wieder zu feucht: es wird entfeuchtet, nicht nachgelüftet
+        const r = feuchte.bewerten({ ...kuehl, feuchte: 75 }, kn, start(), T + min(26));
+        expect(r.ergebnis).to.include({ bedarf: true, massnahme: 'entfeuchten', nachlauf: false });
+        expect(r.zustand.nachlaufBis).to.equal(0);
+    });
+
+    it('Lüfternachlauf: Einstellung 0 bis 60 min, Unsinn wird abgelehnt', () => {
+        expect(feuchte.konfigPruefen({ nachlaufMin: 60 }).fehler).to.equal(null);
+        expect(feuchte.konfigPruefen({ nachlaufMin: '' }).konfig.nachlaufMin).to.equal(0);
+        expect(feuchte.konfigPruefen({ nachlaufMin: 61 }).fehler).to.match(/Lüfternachlauf/);
+        expect(feuchte.konfigPruefen({ nachlaufMin: -1 }).fehler).to.match(/Lüfternachlauf/);
+    });
+
     it('Hysterese: zwischen Ein- und Aus-Grenze bleibt der Zustand wie er ist', () => {
         const e = { power: true, mode: 'cool', heizt: false, erlaubt: true, raum: 25, feuchte: 62 };
         expect(feuchte.bewerten(e, k, null, T).ergebnis.bedarf).to.equal(false);
@@ -749,6 +823,98 @@ describe('Regelung: Koordinator (Vorrang)', () => {
         expect(r.zustand.koordinator.feuchteVorMode).to.equal(undefined);
     });
 
+    describe('Lüfternachlauf nach dem Entfeuchten', () => {
+        const kn = { ...k, feuchte: { ...k.feuchte, nachlaufMin: 10 } };
+        const ohnePlan = eingang({
+            schalter: { plan: false, feuchte: true, bedarf: false },
+            szene: null,
+            status: { power: true, mode: 'cool', target: 24, fan: 'auto' },
+            fuehler: { aussen: m(30), raum: m(25), feuchte: m(75) },
+        });
+        const trocken = { aussen: m(30), raum: m(25), feuchte: m(50) };
+        const bisNachlauf = (basis, extra = {}) => {
+            const r = koordinator.koordinieren(basis, kn, null, T);
+            return koordinator.koordinieren(
+                { ...basis, status: { ...basis.status, mode: 'dry' }, fuehler: trocken, ...extra },
+                kn,
+                r.zustand,
+                T + 25 * 60000,
+            );
+        };
+
+        it('ohne Plan: erst Lüften, dann die Betriebsart von vorher - auch über einen Neustart hinweg', () => {
+            let r = bisNachlauf(ohnePlan);
+            expect(r.wunsch).to.eql({ power: true, mode: 'fan_only' });
+            expect(r.gruende.join(' ')).to.match(/Lüfter läuft noch 10 min nach/);
+            expect(r.demand).to.equal(null);
+            const lueftet = { ...ohnePlan, status: { ...ohnePlan.status, mode: 'fan_only' }, fuehler: trocken };
+            // Neustart: nur der gesicherte Zustand bleibt
+            r = koordinator.koordinieren(lueftet, kn, JSON.parse(JSON.stringify(r.zustand)), T + 30 * 60000);
+            expect(r.wunsch).to.eql({ power: true, mode: 'fan_only' });
+            r = koordinator.koordinieren(lueftet, kn, r.zustand, T + 35 * 60000);
+            expect(r.wunsch).to.eql({ mode: 'cool' });
+            r = koordinator.koordinieren({ ...lueftet, status: { ...ohnePlan.status, mode: 'cool' } }, kn, r.zustand, T + 36 * 60000);
+            expect(r.wunsch).to.eql({});
+            expect(r.zustand.koordinator.feuchteVorMode).to.equal(undefined);
+            expect(r.zustand.koordinator.feuchteNachlauf).to.equal(undefined);
+        });
+
+        it('mit Plan: danach gilt wieder die Temperaturstufe; ab Werk (0 min) ändert sich nichts', () => {
+            const kuehl = { ...szenen.get('komfort'), mode: 'cool', soll: 24 };
+            const e = eingang({ szene: kuehl, status: { power: true, mode: 'cool', target: 24, fan: 'auto', demand: 100 }, fuehler: { aussen: m(30), raum: m(25), feuchte: m(75) } });
+            let r = bisNachlauf(e);
+            expect(r.wunsch).to.include({ power: true, mode: 'fan_only' });
+            r = koordinator.koordinieren({ ...e, status: { ...e.status, mode: 'fan_only' }, fuehler: trocken }, kn, r.zustand, T + 36 * 60000);
+            expect(r.wunsch.mode).to.equal('cool');
+            // Vorgabe 0: direkt zurück wie bisher
+            const alt = koordinator.koordinieren(e, k, null, T);
+            const danach = koordinator.koordinieren({ ...e, status: { ...e.status, mode: 'dry' }, fuehler: trocken }, k, alt.zustand, T + 25 * 60000);
+            expect(danach.wunsch.mode).to.equal('cool');
+        });
+
+        it('Vorrang bleibt: Handeingriff, Plan „Aus“, Heizen laut Plan, Frostschutz und laufender Solarüberschuss gehen vor', () => {
+            // Handeingriff: nichts anfassen
+            let r = bisNachlauf(ohnePlan, { gesperrt: true });
+            expect(r.wunsch.mode).to.not.equal('fan_only');
+            // Plan schaltet aus
+            const kuehl = { ...szenen.get('komfort'), mode: 'cool', soll: 24 };
+            const e = eingang({ szene: kuehl, status: { power: true, mode: 'cool', target: 24, fan: 'auto', demand: 100 }, fuehler: { aussen: m(30), raum: m(25), feuchte: m(75) } });
+            r = bisNachlauf(e, { szene: szenen.get('aus') });
+            expect(r.wunsch).to.eql({ power: false });
+            expect(r.zustand.feuchte.nachlaufBis).to.equal(0);
+            // Plan will heizen
+            r = bisNachlauf(e, { szene: szenen.get('komfort') });
+            expect(r.wunsch.mode).to.equal('heat');
+            // Frostschutz
+            const kFrost = { ...kn, frostAb: 8, frostZiel: 10 };
+            const erst = koordinator.koordinieren(ohnePlan, kFrost, null, T);
+            r = koordinator.koordinieren(
+                { ...ohnePlan, status: { ...ohnePlan.status, mode: 'dry' }, fuehler: { aussen: m(0), raum: m(5), feuchte: m(50) } },
+                kFrost,
+                erst.zustand,
+                T + 25 * 60000,
+            );
+            expect(r.wunsch).to.include({ mode: 'heat', target: 10 });
+        });
+
+        it('Multisplit: heizt ein anderes Innengerät am selben Außengerät, wird nicht nachgelüftet', () => {
+            const r = bisNachlauf(ohnePlan, { gruppeHeizt: true });
+            expect(r.wunsch).to.eql({ mode: 'cool' });
+            expect(r.gruende.join(' ')).to.match(/Außengerät heizt/);
+        });
+
+        it('„Faikout-Modul regelt selbst“: der Adapter stellt keine Betriebsart, also auch keinen Nachlauf', () => {
+            const r = bisNachlauf(ohnePlan);
+            const selbst = koordinator.koordinieren(
+                { ...ohnePlan, status: { ...ohnePlan.status, mode: 'dry' }, fuehler: trocken },
+                { ...kn, betrieb: 'faikout' },
+                r.zustand,
+                T + 26 * 60000,
+            );
+            expect(selbst.wunsch.mode).to.equal(undefined);
+        });
+    });
+
     it('Ziel senken beim Kuehlen und Zuruecknehmen', () => {
         const ks = { ...k, feuchte: feuchte.konfigPruefen({ massnahme: 'zielSenken' }).konfig };
         const kuehl = { ...szenen.get('komfort'), mode: 'cool', soll: 24 };
@@ -1054,6 +1220,10 @@ describe('Regelung: Einstellungen je Geraet', () => {
             expect(mit.feuchte.massnahme).to.equal('melden');
             expect('individuell' in mit).to.equal(false);
         }
+        // Lüfternachlauf nach dem Entfeuchten: Einstellung der Instanz, ab Werk 0 (aus)
+        expect(konfigAusInstanz(c).fuer('A', 'A').konfig.feuchte.nachlaufMin).to.equal(0);
+        expect(konfigAusInstanz({ ...c, regelFeuchteNachlauf: 15 }).fuer('A', 'A').konfig.feuchte.nachlaufMin).to.equal(15);
+        expect(JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'io-package.json'), 'utf8')).native.regelFeuchteNachlauf).to.equal(0);
         // nur geraetebezogene Felder: alles aus der Vorlage
         const nur = { geraet: 'A', betrieb: 'faikout', frostAb: 8, raumQuelle: 'dp', raumDp: 'x.0.raum' };
         for (const leer of [{}, { strategie: '', kennlinieHeizen: [], kennlinieKuehlen: [], untergrenze: '', obergrenze: null, vortagBezug: '', stufen: [], feuchteMassnahme: ' ' }]) {

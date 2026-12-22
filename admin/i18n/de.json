@@ -350,5 +350,7 @@
   "guardWindow": "Datenpunkt Fensterkontakt (optional)",
   "guardWindowHelp": "Offen (true, eine Zahl über 0 oder „open“) hält beide Wächter dieser Zeile an.",
   "guardVentMinutes": "Nach dem Lüften warten (Minuten)",
-  "guardVentHelp": "Lüften erkennt der Adapter am Fensterkontakt oder, ohne Kontakt, am schnellen Temperatursturz (1 °C in 10 Minuten). Der Kältewächter wartet dann so lange, bevor er wieder zählt. 0 = Temperatursturz nicht erkennen."
+  "guardVentHelp": "Lüften erkennt der Adapter am Fensterkontakt oder, ohne Kontakt, am schnellen Temperatursturz (1 °C in 10 Minuten). Der Kältewächter wartet dann so lange, bevor er wieder zählt. 0 = Temperatursturz nicht erkennen.",
+  "labelFeuchteNachlauf": "Lüfternachlauf nach dem Entfeuchten (min)",
+  "helpFeuchteNachlauf": "0 = aus. Nach der Maßnahme „Entfeuchten“ läuft die Anlage so lange im Lüfterbetrieb, um den Wärmetauscher zu trocknen, und kehrt dann zu dem zurück, was vorher galt. Nicht, wenn geheizt werden muss, bei Bedienung von Hand oder Frostschutz."
 }

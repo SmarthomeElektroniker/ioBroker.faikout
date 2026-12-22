@@ -249,6 +249,7 @@
     "regelFeuchteMassnahme": "entfeuchten",
     "regelFeuchteMinLauf": 20,
     "regelFeuchtePause": 30,
+    "regelFeuchteNachlauf": 0,
     "regelStufen": [],
     "regelPlanVorlage": "",
     "regelFeiertagSonntag": false,

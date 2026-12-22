@@ -350,5 +350,7 @@
   "guardWindow": "Punto dati contatto finestra (facoltativo)",
   "guardWindowHelp": "Aperto (true, un numero maggiore di 0 o “open”) sospende entrambe le sorveglianze di questa riga.",
   "guardVentMinutes": "Attesa dopo l’aerazione (minuti)",
-  "guardVentHelp": "L’aerazione viene riconosciuta dal contatto finestra o, senza contatto, da un rapido calo di temperatura (1 °C in 10 minuti). La sorveglianza del freddo attende poi questo tempo prima di contare di nuovo. 0 = non riconoscere il calo di temperatura."
+  "guardVentHelp": "L’aerazione viene riconosciuta dal contatto finestra o, senza contatto, da un rapido calo di temperatura (1 °C in 10 minuti). La sorveglianza del freddo attende poi questo tempo prima di contare di nuovo. 0 = non riconoscere il calo di temperatura.",
+  "labelFeuchteNachlauf": "Post-ventilazione dopo la deumidificazione (min)",
+  "helpFeuchteNachlauf": "0 = spento. Dopo la misura “deumidificare” l’unità funziona per questo tempo in modalità ventilazione per asciugare lo scambiatore, poi torna a ciò che valeva prima. Non se occorre riscaldare, con comando manuale o protezione antigelo."
 }
