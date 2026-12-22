@@ -14,6 +14,7 @@ const verbrauch = require('./lib/verbrauch');
 const aufzeichnung = require('./lib/aufzeichnung');
 const { Effizienz } = require('./lib/effizienz');
 const { Verbund } = require('./lib/verbundlauf');
+const { Abtauen } = require('./lib/abtauen');
 const { Meldungsbremse } = require('./lib/meldungsbremse');
 const { Verbindungsbremse } = require('./lib/verbindungsbremse');
 const { FaikoutDeviceManagement } = require('./lib/devicemanager');
@@ -236,6 +237,8 @@ class Faikout extends utils.Adapter {
         this.effizienz = new Effizienz(this);
         // Aussengeraete (Multisplit): Zuordnung aus der Konfiguration, Vorschlag aus den Daten (lib/verbund)
         this.verbund = new Verbund(this);
+        // Abtauphasen aufzeichnen (lib/abtauen): je Geraet bzw. je Aussengeraet, gespeist aus dem Effizienzlauf
+        this.abtauen = new Abtauen(this);
         // Systemsprache im Betrieb umgestellt: Begruendungen und Szenennamen folgen ohne Neustart
         if (typeof this.subscribeForeignObjectsAsync === 'function') {
             await this.subscribeForeignObjectsAsync('system.config');
@@ -334,6 +337,9 @@ class Faikout extends utils.Adapter {
             }
             if (this.verbund) {
                 this.verbund.takt().catch(e => this.log.warn(`Outdoor units: ${e.message}`));
+            }
+            if (this.abtauen) {
+                this.abtauen.takt().catch(e => this.log.debug(`Defrost log: ${e.message}`));
             }
         }, 30000);
         this.stundenTaktStarten();
@@ -1489,6 +1495,9 @@ class Faikout extends utils.Adapter {
         if (this.verbund) {
             this.verbund.vergessen(id);
         }
+        if (this.abtauen) {
+            this.abtauen.vergessen(id);
+        }
         const praefix = `${id}.`;
         for (const speicher of [this.geschrieben, this.reihenStunde]) {
             for (const schluessel of [...speicher.keys()]) {
@@ -1524,8 +1533,17 @@ class Faikout extends utils.Adapter {
         }
         const id = volleId.slice(this.namespace.length + 1);
         const geraetId = id.split('.')[0];
+        if (this.abtauen) {
+            this.abtauen.geloescht(id);
+        }
+        if (this.waechter) {
+            this.waechter.geloescht(id);
+        }
         if (geraetId === 'outdoorUnits' && this.verbund) {
             this.verbund.angelegt.clear(); // geloeschte Datenpunkte eines Aussengeraets: beim naechsten Takt neu anlegen
+        }
+        if (geraetId === 'outdoorUnits') {
+            this.geschrieben.delete(id);
         }
         const g = this.geraete.get(geraetId);
         if (!g) {
