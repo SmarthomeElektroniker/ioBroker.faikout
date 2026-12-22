@@ -146,7 +146,10 @@ function zeilen(l) {
     dazu(
         'instanz',
         'info.outdoorUnitsObservation',
-        { en: 'Observation for the multi split suggestion (JSON)', de: 'Beobachtung für den Multisplit-Vorschlag (JSON)' },
+        {
+            en: 'Observation for the multi split suggestion (JSON)',
+            de: 'Beobachtung für den Multisplit-Vorschlag (JSON)',
+        },
         'string',
         '',
         false,
@@ -157,15 +160,36 @@ function zeilen(l) {
     }
 
     // legt die Regelung an (lib/regel/index.js objekteAnlegen)
-    dazu('info', `${g}.info.demandCapable`, { en: 'Demand control supported', de: 'Leistungsgrenze möglich' }, 'string', '', false);
+    dazu(
+        'info',
+        `${g}.info.demandCapable`,
+        { en: 'Demand control supported', de: 'Leistungsgrenze möglich' },
+        'string',
+        '',
+        false,
+    );
 
     const { ZAEHLER, VERBRAUCH_FELDER, VERBRAUCH_REIHEN } = verbrauchFelder;
     for (const z of ZAEHLER) {
         for (const f of VERBRAUCH_FELDER) {
-            dazu('consumption', `${g}.consumption.${z.zweig}.${f.id}`, { en: `${z.name.en}: ${f.name.en}`, de: `${z.name.de}: ${f.name.de}` }, 'number', 'kWh', false);
+            dazu(
+                'consumption',
+                `${g}.consumption.${z.zweig}.${f.id}`,
+                { en: `${z.name.en}: ${f.name.en}`, de: `${z.name.de}: ${f.name.de}` },
+                'number',
+                'kWh',
+                false,
+            );
         }
         for (const f of VERBRAUCH_REIHEN) {
-            dazu('consumption', `${g}.consumption.${z.zweig}.${f.id}`, { en: `${z.name.en}: ${f.name.en}`, de: `${z.name.de}: ${f.name.de}` }, 'string', '', false);
+            dazu(
+                'consumption',
+                `${g}.consumption.${z.zweig}.${f.id}`,
+                { en: `${z.name.en}: ${f.name.en}`, de: `${z.name.de}: ${f.name.de}` },
+                'string',
+                '',
+                false,
+            );
         }
     }
 
@@ -178,7 +202,14 @@ function zeilen(l) {
         ['cold', 'kanalKaelte'],
     ]) {
         for (const f of effizienz.MENGEN_FELDER) {
-            dazu('efficiency', `${g}.${effizienz.KANAL}.${zweig}.${f}`, { en: `${en[kanal].en}: ${en[f].en}`, de: `${en[kanal].de}: ${en[f].de}` }, 'number', 'kWh', false);
+            dazu(
+                'efficiency',
+                `${g}.${effizienz.KANAL}.${zweig}.${f}`,
+                { en: `${en[kanal].en}: ${en[f].en}`, de: `${en[kanal].de}: ${en[f].de}` },
+                'number',
+                'kWh',
+                false,
+            );
         }
     }
     dazu('efficiency', `${g}.${effizienz.KANAL}.heatPrice`, en.heatPrice, 'number', '€/kWh', false);
@@ -224,7 +255,9 @@ function erzeugen(l) {
         aus.push(`## ${a.titel[l]}`, '', `${T.wann[l]}: ${a.wann[l]}`, '');
         aus.push(`| ${T.spalten[l].join(' | ')} |`, '| --- | --- | --- | --- | --- |');
         for (const z of alle[k]) {
-            aus.push(`| \`${zelle(z.id)}\` | ${zelle(z.name)} | ${z.type} | ${zelle(z.unit)} | ${z.schreibbar ? 'RW' : 'R'} |`);
+            aus.push(
+                `| \`${zelle(z.id)}\` | ${zelle(z.name)} | ${z.type} | ${zelle(z.unit)} | ${z.schreibbar ? 'RW' : 'R'} |`,
+            );
         }
         aus.push('');
     }
