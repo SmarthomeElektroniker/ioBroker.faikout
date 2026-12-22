@@ -1324,7 +1324,7 @@ describe('MQTT-Broker: eigener oder externer Broker (Oberflaeche)', () => {
         expect(such.moduleAddress.hidden).to.equal("data.brokerModus === 'extern'");
         // Reiter: Wichtiges zuerst (Einrichtung, Regelung, Verbrauch), dahinter Module suchen und die
         // technischen Reiter, die im Namen als solche erkennbar sind
-        expect(Object.keys(konfig.items)).to.eql(['tabHelp', 'tabRegelung', 'tabUeberschuss', 'tabZeitplaene', 'tabMultisplit', 'tabConsumption', 'tabEfficiency', 'tabSearch', 'tabBroker', 'tabModule']);
+        expect(Object.keys(konfig.items)).to.eql(['tabHelp', 'tabRegelung', 'tabUeberschuss', 'tabZeitplaene', 'tabGuard', 'tabMultisplit', 'tabConsumption', 'tabEfficiency', 'tabSearch', 'tabBroker', 'tabModule']);
         // 1.2.7: Regelung, dann Solarüberschuss, dann Räume & Zeitpläne
         expect(Object.keys(konfig.items)[3]).to.equal(o.REITER_ZEITPLAENE);
         // Passwort: immer sichtbar, ohne Benutzername gesperrt - und das steht im Hilfetext

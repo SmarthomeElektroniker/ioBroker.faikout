@@ -298,7 +298,9 @@
     "regelUeberschussSpreizungMax": 8,
     "regelUeberschussVollHalteMin": 60,
     "regelUeberschussMaxAlterS": 600,
-    "regelUeberschussBalancingWochentage": []
+    "regelUeberschussBalancingWochentage": [],
+    "guardEnabled": false,
+    "guards": []
   },
   "encryptedNative": [
     "pass",
@@ -356,6 +358,103 @@
         "def": false
       },
       "native": {}
+    }
+  ],
+  "notifications": [
+    {
+      "scope": "faikout",
+      "name": {
+        "en": "Faikout air conditioners",
+        "de": "Faikout-Klimaanlagen",
+        "ru": "Кондиционеры Faikout",
+        "pt": "Ar condicionado Faikout",
+        "nl": "Faikout-airco’s",
+        "fr": "Climatiseurs Faikout",
+        "it": "Climatizzatori Faikout",
+        "es": "Aires acondicionados Faikout",
+        "pl": "Klimatyzatory Faikout",
+        "uk": "Кондиціонери Faikout",
+        "zh-cn": "Faikout 空调"
+      },
+      "description": {
+        "en": "Messages of the cold guard and the heat guard of the faikout adapter.",
+        "de": "Meldungen des Kälte- und Hitzewächters des faikout-Adapters.",
+        "ru": "Сообщения контроля холода и жары адаптера faikout.",
+        "pt": "Mensagens da vigilância de frio e de calor do adaptador faikout.",
+        "nl": "Meldingen van de koude- en hittebewaking van de faikout-adapter.",
+        "fr": "Messages de la surveillance du froid et de la chaleur de l’adaptateur faikout.",
+        "it": "Messaggi della sorveglianza del freddo e del caldo dell’adattatore faikout.",
+        "es": "Mensajes de la vigilancia de frío y de calor del adaptador faikout.",
+        "pl": "Komunikaty nadzoru zimna i gorąca adaptera faikout.",
+        "uk": "Повідомлення контролю холоду та спеки адаптера faikout.",
+        "zh-cn": "faikout 适配器低温与高温监控的消息。"
+      },
+      "categories": [
+        {
+          "category": "guardCold",
+          "name": {
+            "en": "Room too cold",
+            "de": "Raum zu kalt",
+            "ru": "В помещении слишком холодно",
+            "pt": "Divisão demasiado fria",
+            "nl": "Ruimte te koud",
+            "fr": "Pièce trop froide",
+            "it": "Stanza troppo fredda",
+            "es": "Habitación demasiado fría",
+            "pl": "W pomieszczeniu za zimno",
+            "uk": "У приміщенні надто холодно",
+            "zh-cn": "房间过冷"
+          },
+          "severity": "alert",
+          "description": {
+            "en": "A room stayed below the limit of the cold guard for longer than the set time.",
+            "de": "Ein Raum lag länger als eingestellt unter der Grenze des Kältewächters.",
+            "ru": "Температура в помещении дольше заданного времени была ниже границы контроля холода.",
+            "pt": "Uma divisão ficou abaixo do limite da vigilância de frio durante mais tempo do que o definido.",
+            "nl": "Een ruimte bleef langer dan ingesteld onder de grens van de koudebewaking.",
+            "fr": "Une pièce est restée sous la limite de la surveillance du froid plus longtemps que la durée réglée.",
+            "it": "Una stanza è rimasta sotto il limite della sorveglianza del freddo più a lungo del tempo impostato.",
+            "es": "Una habitación permaneció por debajo del límite de la vigilancia de frío más tiempo del ajustado.",
+            "pl": "Temperatura w pomieszczeniu była poniżej granicy nadzoru zimna dłużej niż ustawiono.",
+            "uk": "Температура в приміщенні довше заданого часу була нижче межі контролю холоду.",
+            "zh-cn": "某个房间低于低温监控限值的时间超过了设定时长。"
+          },
+          "regex": [],
+          "limit": 10
+        },
+        {
+          "category": "guardHeat",
+          "name": {
+            "en": "Room too warm",
+            "de": "Raum zu warm",
+            "ru": "В помещении слишком жарко",
+            "pt": "Divisão demasiado quente",
+            "nl": "Ruimte te warm",
+            "fr": "Pièce trop chaude",
+            "it": "Stanza troppo calda",
+            "es": "Habitación demasiado caliente",
+            "pl": "W pomieszczeniu za ciepło",
+            "uk": "У приміщенні надто спекотно",
+            "zh-cn": "房间过热"
+          },
+          "severity": "alert",
+          "description": {
+            "en": "A room stayed above the limit of the heat guard for longer than the set time.",
+            "de": "Ein Raum lag länger als eingestellt über der Grenze des Hitzewächters.",
+            "ru": "Температура в помещении дольше заданного времени была выше границы контроля жары.",
+            "pt": "Uma divisão ficou acima do limite da vigilância de calor durante mais tempo do que o definido.",
+            "nl": "Een ruimte bleef langer dan ingesteld boven de grens van de hittebewaking.",
+            "fr": "Une pièce est restée au-dessus de la limite de la surveillance de la chaleur plus longtemps que la durée réglée.",
+            "it": "Una stanza è rimasta sopra il limite della sorveglianza del caldo più a lungo del tempo impostato.",
+            "es": "Una habitación permaneció por encima del límite de la vigilancia de calor más tiempo del ajustado.",
+            "pl": "Temperatura w pomieszczeniu była powyżej granicy nadzoru gorąca dłużej niż ustawiono.",
+            "uk": "Температура в приміщенні довше заданого часу була вище межі контролю спеки.",
+            "zh-cn": "某个房间高于高温监控限值的时间超过了设定时长。"
+          },
+          "regex": [],
+          "limit": 10
+        }
+      ]
     }
   ]
 }

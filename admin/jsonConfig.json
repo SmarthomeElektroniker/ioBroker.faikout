@@ -2762,6 +2762,231 @@
                 }
             }
         },
+        "tabGuard": {
+            "type": "panel",
+            "label": "tabGuard",
+            "items": {
+                "_nichtAktiv": {
+                    "type": "staticText",
+                    "text": "textNichtAktiv",
+                    "hidden": "_alive",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "style": {
+                        "border": "1px solid #d98a00",
+                        "borderRadius": 6,
+                        "padding": "8px 12px",
+                        "backgroundColor": "rgba(217,138,0,0.12)"
+                    }
+                },
+                "_guardIntro": {
+                    "type": "staticText",
+                    "text": "guardIntro",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "guardEnabled": {
+                    "type": "checkbox",
+                    "label": "guardEnabled",
+                    "help": "guardEnabledHelp",
+                    "default": false,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "guards": {
+                    "type": "accordion",
+                    "label": "guardRows",
+                    "titleAttr": "device",
+                    "clone": true,
+                    "hidden": "!data.guardEnabled",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "items": [
+                        {
+                            "attr": "device",
+                            "type": "selectSendTo",
+                            "command": "regelGeraeteListe",
+                            "label": "guardDevice",
+                            "noTranslation": true,
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 4,
+                            "xl": 4
+                        },
+                        {
+                            "attr": "sensor",
+                            "type": "objectId",
+                            "label": "guardSensor",
+                            "help": "guardSensorHelp",
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 8,
+                            "lg": 8,
+                            "xl": 8
+                        },
+                        {
+                            "attr": "coldOn",
+                            "type": "checkbox",
+                            "label": "guardColdOn",
+                            "default": false,
+                            "newLine": true,
+                            "xs": 12,
+                            "sm": 4,
+                            "md": 4,
+                            "lg": 4,
+                            "xl": 4
+                        },
+                        {
+                            "attr": "coldLimit",
+                            "type": "number",
+                            "label": "guardColdLimit",
+                            "min": -20,
+                            "max": 40,
+                            "step": 0.5,
+                            "default": 18,
+                            "hidden": "!data.coldOn",
+                            "xs": 12,
+                            "sm": 4,
+                            "md": 4,
+                            "lg": 4,
+                            "xl": 4
+                        },
+                        {
+                            "attr": "coldMinutes",
+                            "type": "number",
+                            "label": "guardMinutes",
+                            "help": "guardMinutesHelp",
+                            "min": 0,
+                            "max": 1440,
+                            "default": 20,
+                            "hidden": "!data.coldOn",
+                            "xs": 12,
+                            "sm": 4,
+                            "md": 4,
+                            "lg": 4,
+                            "xl": 4
+                        },
+                        {
+                            "attr": "heatOn",
+                            "type": "checkbox",
+                            "label": "guardHeatOn",
+                            "default": false,
+                            "newLine": true,
+                            "xs": 12,
+                            "sm": 4,
+                            "md": 4,
+                            "lg": 4,
+                            "xl": 4
+                        },
+                        {
+                            "attr": "heatLimit",
+                            "type": "number",
+                            "label": "guardHeatLimit",
+                            "min": 0,
+                            "max": 60,
+                            "step": 0.5,
+                            "default": 28,
+                            "hidden": "!data.heatOn",
+                            "xs": 12,
+                            "sm": 4,
+                            "md": 4,
+                            "lg": 4,
+                            "xl": 4
+                        },
+                        {
+                            "attr": "heatMinutes",
+                            "type": "number",
+                            "label": "guardMinutes",
+                            "help": "guardMinutesHelp",
+                            "min": 0,
+                            "max": 1440,
+                            "default": 30,
+                            "hidden": "!data.heatOn",
+                            "xs": 12,
+                            "sm": 4,
+                            "md": 4,
+                            "lg": 4,
+                            "xl": 4
+                        },
+                        {
+                            "attr": "action",
+                            "type": "select",
+                            "label": "guardAction",
+                            "help": "guardActionHelp",
+                            "default": "notify",
+                            "newLine": true,
+                            "options": [
+                                {
+                                    "label": "guardActionNotify",
+                                    "value": "notify"
+                                },
+                                {
+                                    "label": "guardActionSwitch",
+                                    "value": "switch"
+                                }
+                            ],
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 6,
+                            "lg": 6,
+                            "xl": 6
+                        },
+                        {
+                            "attr": "level",
+                            "type": "text",
+                            "label": "guardLevel",
+                            "help": "guardLevelHelp",
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 6,
+                            "lg": 6,
+                            "xl": 6
+                        },
+                        {
+                            "attr": "window",
+                            "type": "objectId",
+                            "label": "guardWindow",
+                            "help": "guardWindowHelp",
+                            "newLine": true,
+                            "xs": 12,
+                            "sm": 12,
+                            "md": 8,
+                            "lg": 8,
+                            "xl": 8
+                        },
+                        {
+                            "attr": "ventMinutes",
+                            "type": "number",
+                            "label": "guardVentMinutes",
+                            "help": "guardVentHelp",
+                            "min": 0,
+                            "max": 240,
+                            "default": 30,
+                            "xs": 12,
+                            "sm": 6,
+                            "md": 4,
+                            "lg": 4,
+                            "xl": 4
+                        }
+                    ]
+                }
+            }
+        },
         "tabMultisplit": {
             "type": "panel",
             "label": "tabMultisplit",

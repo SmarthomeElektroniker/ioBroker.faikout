@@ -15,6 +15,7 @@ const aufzeichnung = require('./lib/aufzeichnung');
 const { Effizienz } = require('./lib/effizienz');
 const { Verbund } = require('./lib/verbundlauf');
 const { Abtauen } = require('./lib/abtauen');
+const { Waechter } = require('./lib/waechter');
 const { Meldungsbremse } = require('./lib/meldungsbremse');
 const { Verbindungsbremse } = require('./lib/verbindungsbremse');
 const { FaikoutDeviceManagement } = require('./lib/devicemanager');
@@ -239,6 +240,9 @@ class Faikout extends utils.Adapter {
         this.verbund = new Verbund(this);
         // Abtauphasen aufzeichnen (lib/abtauen): je Geraet bzw. je Aussengeraet, gespeist aus dem Effizienzlauf
         this.abtauen = new Abtauen(this);
+        // Kaelte- und Hitzewaechter (lib/waechter): ab Werk aus; fasst nie den Probelauf oder eine Einstellung an
+        this.waechter = new Waechter(this);
+        await this.waechter.spracheLesen();
         // Systemsprache im Betrieb umgestellt: Begruendungen und Szenennamen folgen ohne Neustart
         if (typeof this.subscribeForeignObjectsAsync === 'function') {
             await this.subscribeForeignObjectsAsync('system.config');
@@ -340,6 +344,9 @@ class Faikout extends utils.Adapter {
             }
             if (this.abtauen) {
                 this.abtauen.takt().catch(e => this.log.debug(`Defrost log: ${e.message}`));
+            }
+            if (this.waechter && !this.stopping) {
+                this.waechter.takt().catch(e => this.log.warn(`Guard: ${e.message}`));
             }
         }, 30000);
         this.stundenTaktStarten();
@@ -1497,6 +1504,9 @@ class Faikout extends utils.Adapter {
         }
         if (this.abtauen) {
             this.abtauen.vergessen(id);
+        }
+        if (this.waechter) {
+            this.waechter.vergessen(id);
         }
         const praefix = `${id}.`;
         for (const speicher of [this.geschrieben, this.reihenStunde]) {
