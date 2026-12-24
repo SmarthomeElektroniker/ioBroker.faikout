@@ -621,7 +621,9 @@ Der Adapter schätzt das aus Werten, die die Anlage ohnehin meldet – ohne Zusa
   Betriebsstunden, höchstens eine Probe je Minute) und rechnet nach dem Affinitätsgesetz
   `Luftstrom = Luftstrom der Stufe × Drehzahl ÷ typische Drehzahl der Stufe`. Bei „Auto“ gilt die Kennlinie
   über die gelernten Drehzahlen aller Stufen. Nur solange noch keine Drehzahl gelernt ist (die ersten Minuten
-  auf einer Stufe) oder die Anlage keine meldet, zählt die Stufe allein.
+  auf einer Stufe) oder die Anlage keine meldet, zählt die Stufe allein. Bei den Reihen **FTXM-A** und **ATXM-A**
+  stehen die Drehzahlen je Stufe im Datenbuch: Dort rechnet der Adapter von Anfang an damit und lernt nichts –
+  auch wenn die Anlage auf „hoch“ von selbst langsamer läuft.
 - **ε** sagt, wie stark die Luft dem Register folgt. Ohne Messung stammt ε aus dem Datenblatt (Bypassfaktor der
   Leistungstabelle; ohne Modell ein generischer Wert). `liquid` sitzt an der Flüssigkeitsleitung, nicht mitten
   im Register – ε ist deshalb ein Erfahrungswert und kann über 1 liegen. Genau wird er erst durch die
@@ -653,7 +655,7 @@ Oben das Schaubild der Rechnung, darunter je Anlage eine Karte. Die Kopfzeile ze
 1. **Live-Werte:** Wärmeleistung, COP jetzt (geglättet), COP heute, Wärme heute, Luftstrom und geschätzte
    Austrittstemperatur – jeweils mit der Güte *geschätzt*, *kalibriert* oder *gemessen*.
 2. **Modell:** „Modell wählen“ öffnet die Suche (Text, Reihe, Bauform, Baugröße). Mitgeliefert sind
-   96 Daikin-Innengeräte mit Luftstrom je Stufe, Nennleistung, SEER/SCOP und Quelle. Jeder Eintrag sagt, wie er
+   100 Daikin-Innengeräte mit Luftstrom je Stufe, Nennleistung, SEER/SCOP und Quelle. Jeder Eintrag sagt, wie er
    geprüft ist, und nennt, was die Herstellertabelle nicht hergibt – es ist nichts geraten oder aufgefüllt.
    Fehlt dein Gerät: **Eigenes Modell anlegen** (Luftstrom aus dem Datenblatt, m³/min = m³/h ÷ 60). Ohne
    Modell rechnet der Adapter mit generischen Werten und größerer Unsicherheit.

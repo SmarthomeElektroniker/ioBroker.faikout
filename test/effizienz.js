@@ -170,6 +170,24 @@ describe('Effizienz: Luftstrom', () => {
         expect(Object.values(d.MH).reduce((a, b) => a + b, 0)).to.be.at.most(luftstrom.PROBEN);
     });
 
+    it('Drehzahlen aus dem Datenbuch gehen vor: "hoch" mit 612 1/min gibt die Luft der Stufe niedrig, auch wenn 612 als hoch gelernt ist', () => {
+        const m = require('../lib/effizienz/modelle').finde('ATXM25A');
+        const werte = luftstrom.kennlinie(m.luftstromHeizen, null, 'heizen').werte;
+        const falsch = { H: { 610: 500 } };
+        const auf = (fan, rpm) => luftstrom.bestimmen({ fan, rpm, werte, drehzahlen: falsch, feste: m.drehzahlHeizen });
+        // gelernt waere: volle Luftmenge
+        expect(luftstrom.bestimmen({ fan: 'high', rpm: 612, werte, drehzahlen: falsch }).m3min).to.be.closeTo(11.4, 0.1);
+        expect(auf('high', 612)).to.deep.include({ stufe: 'L', quelle: 'drehzahl' });
+        expect(auf('high', 612).m3min).to.be.closeTo(6.77, 0.01);
+        // Auto rechnet genauso, ohne Lernen; die Punkte des Datenbuchs treffen genau
+        expect(auf('auto', 612).m3min).to.equal(auf('high', 612).m3min);
+        for (const s of ['SL', 'L', 'M', 'H']) {
+            expect(auf('auto', m.drehzahlHeizen[s]).m3min).to.be.closeTo(m.luftstromHeizen[s], 1e-9);
+        }
+        // meldet die Anlage keine Drehzahl, bleibt es bei der Stufe
+        expect(auf('high', null)).to.deep.include({ m3min: 11.4, quelle: 'stufe' });
+    });
+
     it('Lüfter steht: Luftstrom 0', () => {
         const k = luftstrom.kennlinie(FVXM35A.luftstromHeizen, null, 'heizen');
         expect(luftstrom.bestimmen({ fan: 'mediumHigh', rpm: 0, werte: k.werte })).to.deep.include({ m3min: 0, quelle: 'steht' });
@@ -688,6 +706,30 @@ describe('Effizienz: Modellliste', () => {
         expect(m).to.deep.include({ nennKuehlenKW: 3.4, nennHeizenKW: 4.5, seer: 8.11, scop: 4.63, bauform: 'truhe', bypassfaktor: 0.11, geprueft: 'original' });
         expect(m.bypassfaktor).to.equal(tabelle.bypassfaktor);
         expect(m.luftstromHeizen.H).to.equal(tabelle.luftstromHeizen);
+    });
+
+    it('ATXM-A 20/25/35/50: Werte der Herstellertabelle, Drehzahlen aus dem Datenbuch des baugleichen FTXM-A', () => {
+        for (const g of [20, 25, 35, 50]) {
+            const m = modelle.finde(`ATXM${g}A`);
+            const f = modelle.finde(`FTXM${g}A`);
+            for (const k of ['luftstromHeizen', 'luftstromKuehlen', 'drehzahlHeizen', 'drehzahlKuehlen', 'quelleDrehzahl']) {
+                expect(m[k], `${g} ${k}`).to.eql(f[k]);
+            }
+            expect(m.reihe).to.equal('Siesta ATXM-A');
+        }
+        expect(modelle.finde('ATXM25A')).to.deep.include({ nennKuehlenKW: 2.5, nennHeizenKW: 2.8, seer: 9.3, scop: 5.15 });
+        expect(modelle.finde('ATXM20A').luecken).to.eql(['nennKuehlenKW', 'nennHeizenKW', 'seer', 'scop']);
+        expect(modelle.finde('FTXM42A').drehzahlHeizen).to.eql({ SL: 540, L: 690, M: 860, H: 1100 });
+        expect(modelle.finde('FTXM71A').drehzahlKuehlen).to.eql({ SL: 700, L: 820, M: 950, H: 1080 });
+        // andere Reihen: keine Drehzahl belegt, dort wird weiter gelernt
+        expect(modelle.finde('FTXM25R').drehzahlHeizen).to.equal(undefined);
+    });
+
+    it('Drehzahlen: vollständig, steigend und mit Quelle', () => {
+        const gut = modelle.finde('ATXM25A');
+        expect(modelle.pruefen({ ...gut, drehzahlHeizen: { SL: 500, L: 620, M: 750 } }).join()).to.contain('drehzahlHeizen.H missing');
+        expect(modelle.pruefen({ ...gut, drehzahlHeizen: { SL: 500, L: 620, M: 620, H: 880 } }).join()).to.contain('not above');
+        expect(modelle.pruefen({ ...gut, quelleDrehzahl: '' }).join()).to.contain('quelleDrehzahl');
     });
 
     it('prüft Grenzen und Reihenfolge der Stufen', () => {

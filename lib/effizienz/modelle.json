@@ -218,12 +218,25 @@
    "M": 9.2,
    "H": 11.4
   },
+  "drehzahlKuehlen": {
+   "SL": 480,
+   "L": 570,
+   "M": 720,
+   "H": 900
+  },
+  "drehzahlHeizen": {
+   "SL": 500,
+   "L": 620,
+   "M": 750,
+   "H": 880
+  },
   "nennKuehlenKW": 2,
   "nennHeizenKW": 2.5,
   "seer": 9.47,
   "scop": 5.2,
   "quelle": "https://www.daikin-ce.com/en_us/products/product.table.html/FTXM-A.html",
   "quelleLeistung": "https://www.daikin-ce.com/en_us/products/product.table.html/FTXM-A---RXM-A.html",
+  "quelleDrehzahl": "https://atexxo.nl/wp-content/uploads/Daikin-FTXMA-Databook.pdf",
   "geprueft": "original",
   "luecken": [],
   "hinweis": ""
@@ -246,12 +259,25 @@
    "M": 9.2,
    "H": 11.4
   },
+  "drehzahlKuehlen": {
+   "SL": 480,
+   "L": 570,
+   "M": 720,
+   "H": 900
+  },
+  "drehzahlHeizen": {
+   "SL": 500,
+   "L": 620,
+   "M": 750,
+   "H": 880
+  },
   "nennKuehlenKW": 2.5,
   "nennHeizenKW": 2.8,
   "seer": 9.47,
   "scop": 5.2,
   "quelle": "https://www.daikin-ce.com/en_us/products/product.table.html/FTXM-A.html",
   "quelleLeistung": "https://www.daikin-ce.com/en_us/products/product.table.html/FTXM-A---RXM-A.html",
+  "quelleDrehzahl": "https://atexxo.nl/wp-content/uploads/Daikin-FTXMA-Databook.pdf",
   "geprueft": "original",
   "luecken": [],
   "hinweis": ""
@@ -274,12 +300,25 @@
    "M": 9.4,
    "H": 11.1
   },
+  "drehzahlKuehlen": {
+   "SL": 480,
+   "L": 670,
+   "M": 800,
+   "H": 1040
+  },
+  "drehzahlHeizen": {
+   "SL": 530,
+   "L": 650,
+   "M": 790,
+   "H": 890
+  },
   "nennKuehlenKW": 3.5,
   "nennHeizenKW": 4,
   "seer": 9.25,
   "scop": 5.2,
   "quelle": "https://www.daikin-ce.com/en_us/products/product.table.html/FTXM-A.html",
   "quelleLeistung": "https://www.daikin-ce.com/en_us/products/product.table.html/FTXM-A---RXM-A.html",
+  "quelleDrehzahl": "https://atexxo.nl/wp-content/uploads/Daikin-FTXMA-Databook.pdf",
   "geprueft": "original",
   "luecken": [],
   "hinweis": ""
@@ -302,12 +341,25 @@
    "M": 10,
    "H": 14
   },
+  "drehzahlKuehlen": {
+   "SL": 510,
+   "L": 680,
+   "M": 850,
+   "H": 1060
+  },
+  "drehzahlHeizen": {
+   "SL": 540,
+   "L": 690,
+   "M": 860,
+   "H": 1100
+  },
   "nennKuehlenKW": 4.2,
   "nennHeizenKW": 5.4,
   "seer": 8.11,
   "scop": 5,
   "quelle": "https://www.daikin-ce.com/en_us/products/product.table.html/FTXM-A.html",
   "quelleLeistung": "https://www.daikin-ce.com/en_us/products/product.table.html/FTXM-A---RXM-A.html",
+  "quelleDrehzahl": "https://atexxo.nl/wp-content/uploads/Daikin-FTXMA-Databook.pdf",
   "geprueft": "original",
   "luecken": [],
   "hinweis": ""
@@ -330,12 +382,25 @@
    "M": 11.5,
    "H": 14.5
   },
+  "drehzahlKuehlen": {
+   "SL": 600,
+   "L": 720,
+   "M": 890,
+   "H": 1090
+  },
+  "drehzahlHeizen": {
+   "SL": 650,
+   "L": 780,
+   "M": 950,
+   "H": 1110
+  },
   "nennKuehlenKW": 5,
   "nennHeizenKW": 5.8,
   "seer": 7.8,
   "scop": 4.8,
   "quelle": "https://www.daikin-ce.com/en_us/products/product.table.html/FTXM-A.html",
   "quelleLeistung": "https://www.daikin-ce.com/en_us/products/product.table.html/FTXM-A---RXM-A.html",
+  "quelleDrehzahl": "https://atexxo.nl/wp-content/uploads/Daikin-FTXMA-Databook.pdf",
   "geprueft": "original",
   "luecken": [],
   "hinweis": ""
@@ -358,12 +423,25 @@
    "M": 14.6,
    "H": 15.9
   },
+  "drehzahlKuehlen": {
+   "SL": 650,
+   "L": 800,
+   "M": 930,
+   "H": 1060
+  },
+  "drehzahlHeizen": {
+   "SL": 760,
+   "L": 830,
+   "M": 980,
+   "H": 1050
+  },
   "nennKuehlenKW": 6,
   "nennHeizenKW": 7,
   "seer": 6.9,
   "scop": 4.3,
   "quelle": "https://www.daikin-ce.com/en_us/products/product.table.html/FTXM-A.html",
   "quelleLeistung": "https://www.daikin-ce.com/en_us/products/product.table.html/FTXM-A---RXM-A.html",
+  "quelleDrehzahl": "https://atexxo.nl/wp-content/uploads/Daikin-FTXMA-Databook.pdf",
   "geprueft": "original",
   "luecken": [],
   "hinweis": ""
@@ -386,12 +464,25 @@
    "M": 15.3,
    "H": 17.3
   },
+  "drehzahlKuehlen": {
+   "SL": 700,
+   "L": 820,
+   "M": 950,
+   "H": 1080
+  },
+  "drehzahlHeizen": {
+   "SL": 790,
+   "L": 850,
+   "M": 1010,
+   "H": 1120
+  },
   "nennKuehlenKW": 7.1,
   "nennHeizenKW": 8.2,
   "seer": 6.2,
   "scop": 4.1,
   "quelle": "https://www.daikin-ce.com/en_us/products/product.table.html/FTXM-A.html",
   "quelleLeistung": "https://www.daikin-ce.com/en_us/products/product.table.html/FTXM-A---RXM-A.html",
+  "quelleDrehzahl": "https://atexxo.nl/wp-content/uploads/Daikin-FTXMA-Databook.pdf",
   "geprueft": "original",
   "luecken": [],
   "hinweis": ""
@@ -1327,6 +1418,175 @@
    "luftstromKuehlen.M"
   ],
   "hinweis": "Nennleistung/SEER/SCOP: auf der Produktseite nicht genannt."
+ },
+ {
+  "hersteller": "Daikin",
+  "reihe": "Siesta ATXM-A",
+  "modell": "ATXM20A",
+  "bauform": "wand",
+  "einheit": "m3/min",
+  "luftstromKuehlen": {
+   "SL": 4.9,
+   "L": 6.3,
+   "M": 8.9,
+   "H": 11.9
+  },
+  "luftstromHeizen": {
+   "SL": 4.9,
+   "L": 6.9,
+   "M": 9.2,
+   "H": 11.4
+  },
+  "drehzahlKuehlen": {
+   "SL": 480,
+   "L": 570,
+   "M": 720,
+   "H": 900
+  },
+  "drehzahlHeizen": {
+   "SL": 500,
+   "L": 620,
+   "M": 750,
+   "H": 880
+  },
+  "nennKuehlenKW": null,
+  "nennHeizenKW": null,
+  "seer": null,
+  "scop": null,
+  "quelle": "https://www.daikin-ce.com/en_us/products/product.table.html/ATXM-A.html",
+  "quelleLeistung": null,
+  "quelleDrehzahl": "https://atexxo.nl/wp-content/uploads/Daikin-FTXMA-Databook.pdf",
+  "geprueft": "original",
+  "luecken": [
+   "nennKuehlenKW",
+   "nennHeizenKW",
+   "seer",
+   "scop"
+  ],
+  "hinweis": "Nennleistung/SEER/SCOP: der Hersteller nennt sie nur für 25, 35 und 50 (die Größe 20 gibt es nur am Multisplit). Drehzahlen aus dem Datenbuch des baugleichen FTXM-A (gleiche Luftmengen, Maße, Gewicht und Leistungsaufnahme je Größe)."
+ },
+ {
+  "hersteller": "Daikin",
+  "reihe": "Siesta ATXM-A",
+  "modell": "ATXM25A",
+  "bauform": "wand",
+  "einheit": "m3/min",
+  "luftstromKuehlen": {
+   "SL": 4.9,
+   "L": 6.3,
+   "M": 8.9,
+   "H": 11.9
+  },
+  "luftstromHeizen": {
+   "SL": 4.9,
+   "L": 6.9,
+   "M": 9.2,
+   "H": 11.4
+  },
+  "drehzahlKuehlen": {
+   "SL": 480,
+   "L": 570,
+   "M": 720,
+   "H": 900
+  },
+  "drehzahlHeizen": {
+   "SL": 500,
+   "L": 620,
+   "M": 750,
+   "H": 880
+  },
+  "nennKuehlenKW": 2.5,
+  "nennHeizenKW": 2.8,
+  "seer": 9.3,
+  "scop": 5.15,
+  "quelle": "https://www.daikin-ce.com/en_us/products/product.table.html/ATXM-A.html",
+  "quelleLeistung": "https://www.daikin-ce.com/en_us/products/product.table.html/ATXM-A---ARXM-A.html",
+  "quelleDrehzahl": "https://atexxo.nl/wp-content/uploads/Daikin-FTXMA-Databook.pdf",
+  "geprueft": "original",
+  "luecken": [],
+  "hinweis": "Drehzahlen aus dem Datenbuch des baugleichen FTXM-A (gleiche Luftmengen, Maße, Gewicht und Leistungsaufnahme je Größe)."
+ },
+ {
+  "hersteller": "Daikin",
+  "reihe": "Siesta ATXM-A",
+  "modell": "ATXM35A",
+  "bauform": "wand",
+  "einheit": "m3/min",
+  "luftstromKuehlen": {
+   "SL": 4.6,
+   "L": 7.1,
+   "M": 9.4,
+   "H": 13.2
+  },
+  "luftstromHeizen": {
+   "SL": 5.1,
+   "L": 6.9,
+   "M": 9.4,
+   "H": 11.1
+  },
+  "drehzahlKuehlen": {
+   "SL": 480,
+   "L": 670,
+   "M": 800,
+   "H": 1040
+  },
+  "drehzahlHeizen": {
+   "SL": 530,
+   "L": 650,
+   "M": 790,
+   "H": 890
+  },
+  "nennKuehlenKW": 3.5,
+  "nennHeizenKW": 4,
+  "seer": 9.1,
+  "scop": 5.15,
+  "quelle": "https://www.daikin-ce.com/en_us/products/product.table.html/ATXM-A.html",
+  "quelleLeistung": "https://www.daikin-ce.com/en_us/products/product.table.html/ATXM-A---ARXM-A.html",
+  "quelleDrehzahl": "https://atexxo.nl/wp-content/uploads/Daikin-FTXMA-Databook.pdf",
+  "geprueft": "original",
+  "luecken": [],
+  "hinweis": "Drehzahlen aus dem Datenbuch des baugleichen FTXM-A (gleiche Luftmengen, Maße, Gewicht und Leistungsaufnahme je Größe)."
+ },
+ {
+  "hersteller": "Daikin",
+  "reihe": "Siesta ATXM-A",
+  "modell": "ATXM50A",
+  "bauform": "wand",
+  "einheit": "m3/min",
+  "luftstromKuehlen": {
+   "SL": 5.9,
+   "L": 7.8,
+   "M": 10.4,
+   "H": 12.7
+  },
+  "luftstromHeizen": {
+   "SL": 6.9,
+   "L": 8.6,
+   "M": 11.5,
+   "H": 14.5
+  },
+  "drehzahlKuehlen": {
+   "SL": 600,
+   "L": 720,
+   "M": 890,
+   "H": 1090
+  },
+  "drehzahlHeizen": {
+   "SL": 650,
+   "L": 780,
+   "M": 950,
+   "H": 1110
+  },
+  "nennKuehlenKW": 5,
+  "nennHeizenKW": 5.8,
+  "seer": 7.65,
+  "scop": 4.75,
+  "quelle": "https://www.daikin-ce.com/en_us/products/product.table.html/ATXM-A.html",
+  "quelleLeistung": "https://www.daikin-ce.com/en_us/products/product.table.html/ATXM-A---ARXM-A.html",
+  "quelleDrehzahl": "https://atexxo.nl/wp-content/uploads/Daikin-FTXMA-Databook.pdf",
+  "geprueft": "original",
+  "luecken": [],
+  "hinweis": "Drehzahlen aus dem Datenbuch des baugleichen FTXM-A (gleiche Luftmengen, Maße, Gewicht und Leistungsaufnahme je Größe)."
  },
  {
   "hersteller": "Daikin",

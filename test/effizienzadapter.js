@@ -336,6 +336,22 @@ describe('Effizienz am Adapter', () => {
         expect(require('../lib/effizienz/luftstrom').gelernt(e.zustand.get('Truhe').drehzahlen.heizen).MH).to.equal(980);
     });
 
+    it('Modell mit Drehzahlen aus dem Datenbuch: rechnet sofort damit, lernt nichts und zeigt sie als fest an', async () => {
+        const a = attrappe({ effizienzGeraete: [{ geraet: 'Truhe', modell: 'ATXM25A' }] });
+        const e = new Effizienz(a);
+        const g = a.geraete.get('Truhe');
+        a.einheiten.set('Truhe', { fanfreq: 'rpm' });
+        for (let i = 0; i < 60; i++) {
+            await e.status('Truhe', g, { ...HEIZT, fan: 'high', fanfreq: 612 });
+            minuten(1);
+        }
+        expect(a.werte['Truhe.efficiency.airflow']).to.be.within(400, 412); // 6,8 m³/min statt 11,4
+        expect(e.zustand.get('Truhe').drehzahlen).to.eql({ heizen: {}, kuehlen: {} });
+        const stand = (await e.befehl('effizienzStand', {})).geraete.find(x => x.id === 'Truhe');
+        expect(stand.drehzahlen.heizen).to.eql({ SL: 500, L: 620, M: 750, H: 880 });
+        expect(stand.drehzahlenFest).to.eql({ heizen: true, kuehlen: true });
+    });
+
     it('Kalibriermessung: Start prüft den Sensor, Punkte kommen im Takt, Abdeckung je Stufe, Übernehmen macht sie zur geltenden Kalibrierung', async () => {
         const a = attrappe();
         const e = new Effizienz(a);

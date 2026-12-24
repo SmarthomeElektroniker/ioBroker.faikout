@@ -612,7 +612,9 @@ The adapter estimates it from values the unit reports anyway – without extra h
   per minute) and applies the fan affinity law
   `airflow = airflow of the level × speed ÷ typical speed of the level`. On “auto” the curve over the learned
   speeds of all levels applies. Only while no speed has been learned yet (the first minutes on a level) or the
-  unit reports none does the level alone count.
+  unit reports none does the level alone count. For the series **FTXM-A** and **ATXM-A** the data book states the
+  speed per level: there the adapter calculates with these from the start and learns nothing – even if the unit
+  slows down by itself on “high”.
 - **ε** says how closely the air follows the heat exchanger. Without a measurement ε comes from the data sheet
   (bypass factor of the capacity table; a generic value without a model). `liquid` sits on the liquid line, not
   in the middle of the coil – ε is therefore an empirical factor and can exceed 1. It only becomes accurate
@@ -643,7 +645,7 @@ At the top a diagram of the calculation, below one card per unit. The header sho
 
 1. **Live values:** heat output, COP now (smoothed), COP today, heat today, airflow and estimated outlet
    temperature – each with its quality *estimated*, *calibrated* or *measured*.
-2. **Model:** “Choose model” opens the search (text, series, design, size). 96 Daikin indoor units are
+2. **Model:** “Choose model” opens the search (text, series, design, size). 100 Daikin indoor units are
    included with airflow per level, rated output, SEER/SCOP and source. Every entry says how it was checked
    and lists what the manufacturer table does not state – nothing is guessed or filled in. If your unit is
    missing: **Create own model** (airflow from the data sheet, m³/min = m³/h ÷ 60). Without a model the adapter

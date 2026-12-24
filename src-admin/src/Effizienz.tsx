@@ -68,6 +68,8 @@ export interface GeraetStand extends KalStand {
     generisch: boolean;
     kennlinie: Record<Art, Kennlinie>;
     drehzahlen: Record<Art, Partial<Record<Stufe, number>>>;
+    /** Drehzahlen stehen im Datenbuch des Modells (fehlt bei einem aelteren Adapterstand) */
+    drehzahlenFest?: Record<Art, boolean>;
     live: {
         art: string;
         leistungKW: number | null;
@@ -742,9 +744,9 @@ function Karte(props: AnsichtProps & { g: GeraetStand; start: boolean }): React.
                                     {Object.keys(g.drehzahlen[seite] || {}).length
                                         ? t(
                                               sprache,
-                                              'drehzahlGelernt',
+                                              g.drehzahlenFest?.[seite] ? 'drehzahlFest' : 'drehzahlGelernt',
                                               STUFEN.filter(s => g.drehzahlen[seite][s])
-                                                  .map(s => stufenName(sprache, s))
+                                                  .map(s => (g.drehzahlenFest?.[seite] ? `${stufenName(sprache, s)} ${g.drehzahlen[seite][s]}` : stufenName(sprache, s)))
                                                   .join(', '),
                                           )
                                         : t(sprache, 'drehzahlOffen')}

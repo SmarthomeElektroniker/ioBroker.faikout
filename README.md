@@ -325,6 +325,9 @@ guide exists in [English](docs/en/README.md) and [German](docs/de/README.md).
   (`liquid`) of −10 °C or below; start and duration count back to the moment it fell below 0 °C, and the cycle ends
   above 0 °C. A coil that is merely still cold is shown as the new state `preheating` in `efficiency.state` (no heat,
   no COP). Cooling and the reports of the module are unchanged. (#27)
+- New: **ATXM-A** (20, 25, 35, 50) in the model list. For ATXM-A and FTXM-A the **fan speeds per level** come from
+  the Daikin data book: the airflow – and with it the COP – is right from the start, on “auto” too, and no longer
+  depends on learned speeds. (#28)
 
 ### 1.3.1 (2026-12-22)
 - Compressor speed with newer module firmware (#26): the module reports it as `compfreq` instead of
