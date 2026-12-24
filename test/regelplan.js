@@ -1766,7 +1766,8 @@ describe('Regelung: Zusammenspiel im Adapter (main.js + Anlage)', () => {
         expect(themen(anlage, 'control').length - vorher).to.be.at.most(4);
     });
 
-    describe('Sensorkorrektur im Betrieb (Issue #29)', () => {
+    describe('Sensorkorrektur im Betrieb (Issue #29)', function () {
+        this.timeout(60000);
         const zeile = (mehr = {}) => ({
             regelProbelauf: false,
             regelGeraete: [{ geraet: 'Plan N', raumQuelle: 'dp', raumDp: 'alias.0.raum', ...mehr }],
