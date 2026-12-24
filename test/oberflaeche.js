@@ -960,7 +960,7 @@ describe('Oberflaeche: Texte in allen elf Sprachen', () => {
         // 1.2.7: Raumsensor und Frostschutz stehen im Reiter "Räume & Zeitpläne" (Karte je Gerät); hier nur eine Lesezeile
         expect(attrs).not.to.include.members(['raumQuelle', 'raumDp', 'fuehlerWeg', 'korrAbstandMin', 'raumTraegeMin', 'frostAb']);
         const zpEigen = konfig.items.tabZeitplaene.items.regelPlanVorlage.custom;
-        expect(zpEigen.raumFelder.map(f => f.attr)).to.eql(['raumQuelle', 'raumDp', '_raumDpWert', 'fuehlerWeg', '_tWegWahl', 'korrAbstandMin', '_tWeg', 'raumTraegeMin']);
+        expect(zpEigen.raumFelder.map(f => f.attr)).to.eql(['raumQuelle', 'raumDp', '_raumDpWert', 'raumAlterMin', 'fuehlerWeg', '_tWegWahl', 'korrAbstandMin', 'korrAbweichungK', 'korrDauerMin', '_tWeg', 'raumTraegeMin']);
         expect(zpEigen.schutzFelder.map(f => f.attr)).to.eql(['frostAb']);
         expect(attrs).not.to.include('eigeneKennlinie');
         // die Grenzen zieht man in der Kennlinie, die Temperaturstufen sind eine Komponente - keine Zahlenfelder, keine Tabelle
@@ -998,7 +998,7 @@ describe('Oberflaeche: Texte in allen elf Sprachen', () => {
         }
         // die Temperaturstufen der Anlage stehen im Reiter Zeitplaene; Export/Import der Geraeteliste kennt das Feld trotzdem
         // ebenso Raumsensor und Frostschutz (Reiter "Räume & Zeitpläne"), mit den Vorgaben einer neuen Zeile
-        expect(r.regelGeraete.custom.zusatzFelder).to.eql(['stufen', 'stufenErsatz', 'raumQuelle', 'raumDp', 'fuehlerWeg', 'korrAbstandMin', 'raumTraegeMin', 'frostAb']);
+        expect(r.regelGeraete.custom.zusatzFelder).to.eql(['stufen', 'stufenErsatz', 'raumQuelle', 'raumDp', 'raumAlterMin', 'fuehlerWeg', 'korrAbstandMin', 'korrAbweichungK', 'korrDauerMin', 'raumTraegeMin', 'frostAb']);
         expect(r.regelGeraete.custom.zusatzVorgaben).to.eql({ raumQuelle: 'auto', fuehlerWeg: 'sollwert', frostAb: 0 });
         // "So entsteht der Wert gerade" bei Strategie Vortag (bei Kennlinie steht es am Bild) und der Satz bei der Strategie
         expect(z._rechenweg).to.include({ type: 'custom', name: 'ConfigCustomFaikoutSet/Components/Rechenweg' });
@@ -1258,7 +1258,14 @@ describe('Einstellungsseite: neue Felder je Geraet und Modul-Reiter', () => {
         expect(zeile.fuehlerWeg.default).to.equal('sollwert');
         expect(zeile.fuehlerWeg.hidden).to.equal("data.raumQuelle !== 'dp'");
         expect(zeile.raumTraegeMin).to.include({ min: 0, max: 240, hidden: "data.raumQuelle !== 'dp'" });
-        expect(zeile.korrAbstandMin).to.include({ min: 10, max: 180, help: 'helpKorrAbstand' });
+        expect(zeile.korrAbstandMin).to.include({ min: 1, max: 180, help: 'helpKorrAbstand' });
+        // Issue #29: Gueltigkeit der Werte und die Regel fuer Anlagen, die neben ihrem Sollwert messen
+        expect(zeile.raumAlterMin).to.include({ type: 'number', min: 5, max: 240, hidden: "data.raumQuelle !== 'dp'" });
+        expect(zeile.korrAbweichungK).to.include({ type: 'number', min: 0.3, max: 2, hidden: zeile.korrAbstandMin.hidden });
+        expect(zeile.korrDauerMin).to.include({ type: 'number', min: 10, max: 180, hidden: zeile.korrAbstandMin.hidden });
+        for (const a of ['raumAlterMin', 'korrAbweichungK', 'korrDauerMin']) {
+            expect(zeile[a], a).to.not.have.property('default');
+        }
         // ohne default: sonst traegt die Seite den Wert in aeltere Eintraege nach und "Speichern" ist schon beim
         // Oeffnen aktiv (Rauchtest 21.11.2026) - leer heisst im Adapter 30 Minuten bzw. 0
         expect(zeile.raumTraegeMin).to.not.have.property('default');

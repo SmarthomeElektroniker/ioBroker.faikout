@@ -222,6 +222,41 @@ card. A room data point can take effect in two ways: the unit controls itself an
 adjusts its setpoint (recommended, also for slow sensors in another room – the setpoint at the
 unit then differs from the target by at most ±3 K), or the sensor value is sent to the module.
 
+**Sensor reports rarely?** By default a room value is valid for 15 minutes, a humidity value for 30. If the sensor
+only reports once an hour, set “… is valid for at most … minutes” to about 75 (5 to 240). The room value is set in the
+tab *Rooms & schedules*, the humidity value on the unit card in the tab *Climate control*.
+
+**How the adapter readjusts** (way “Adjust the unit’s setpoint”):
+
+```
+ Room off the target?
+   │  at least 0.5 °C and for 30 minutes
+   ▼
+ Does it get closer by itself? ── yes ──► wait, the time starts again
+   │ no
+   ▼
+ Change the setpoint of the unit by one step (usually 0.5 °C, ±3 °C in total at most)
+   │
+   ▼
+ check again after 30 minutes at the earliest
+```
+
+- While the unit is at its own setpoint, the adapter averages the deviation as before. If it permanently measures off
+  its setpoint (more than 0.7 °C), the picture above applies. **Deviation**, **duration** and **interval** can be set
+  per room.
+- **Nothing is readjusted** when it would not help: a stove or the sun heats the room above the target, the
+  temperature is changing quickly (open window), or the unit cannot do more. If the unit has not reached its own setpoint yet, the adapter waits twice as long
+  and makes at most two steps without an effect.
+- **Status line:** the unit card and the tab *Rooms & schedules* say what is happening and what comes next, e.g. “Room
+  0.9 °C too cold since 20:30. If it does not get closer to the target by itself, the setpoint of the unit goes to
+  22.5 °C at 21:00.” (data point `regulation.sensors.correctionStatus`).
+- **Change the interval without a restart:** data point `regulation.sensors.correctionInterval`, 1 to 180 minutes,
+  applies at once. Whatever was changed last applies: the data point only takes over the setting when a new value is
+  saved there; otherwise it keeps its value, even after a restart.
+- **Careful below 10 minutes:** a room reacts slowly. Readjusting too fast overshoots the target and the temperature
+  swings. 30 minutes are recommended. That is why the rule in the picture always waits at least 10 minutes for an
+  effect after a step.
+
 **Frost protection:** below the configured room temperature the adapter heats to 10 °C – even if
 the schedule says off. 0 switches frost protection off.
 
@@ -453,6 +488,8 @@ limit is shown in `<unit>.info.demandCapable` (`unknown`, `yes`, `no`).
 | `sensors.outside` · `room` · `humidity` |  | sensor values in use |
 | `sensors.…Source` · `…Status` · `…Kind` | Status: ok · fallback · missing; Kind: ble · dp · internal | source in plain text, status and kind per sensor |
 | `sensors.correction` · `target` · `note` |  | sensor correction, target at the room sensor, note on a missing data point |
+| `sensors.correctionInterval` | 1 to 180 min | writable: readjust at the earliest every … minutes, applies at once |
+| `sensors.correctionStatus` |  | what the sensor correction is doing and what comes next |
 
 Pre-release builds of 1.0.0 kept these data points below `<unit>.regel.*`. The adapter moves them
 once at start (switches, weekly schedule, absence, history and your own history settings are kept)

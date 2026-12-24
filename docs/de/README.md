@@ -223,6 +223,40 @@ gelb an. Bei einem Raum-Datenpunkt gibt es zwei Wege: Die Anlage regelt selbst u
 gleicht ihren Sollwert an (empfohlen, auch für träge Sensoren in einem anderen Raum – der Sollwert
 an der Anlage weicht dann um höchstens ±3 K vom Ziel ab), oder der Sensorwert geht ans Modul.
 
+**Sensor meldet selten?** Ein Raumwert gilt ab Werk 15 Minuten, ein Feuchtewert 30 Minuten. Meldet der Sensor nur
+einmal je Stunde, stellt man „… gilt höchstens … Minuten“ auf etwa 75 (5 bis 240). Den Raumwert stellt man im
+Reiter *Räume & Zeitpläne* ein, den Feuchtewert auf der Gerätekarte im Reiter *Regelung*.
+
+**So stellt der Adapter nach** (Weg „Sollwert der Anlage angleichen“):
+
+```
+ Raum neben dem Ziel?
+   │  mindestens 0,5 °C und seit 30 Minuten
+   ▼
+ Kommt er von selbst näher? ── ja ──► warten, die Zeit beginnt neu
+   │ nein
+   ▼
+ Sollwert der Anlage einen Schritt ändern (meist 0,5 °C, zusammen höchstens ±3 °C)
+   │
+   ▼
+ frühestens nach 30 Minuten wieder prüfen
+```
+
+- Steht die Anlage an ihrem eigenen Sollwert, mittelt der Adapter die Abweichung wie bisher. Misst sie dauerhaft
+  daneben (mehr als 0,7 °C), gilt das Bild oben. **Abweichung**, **Dauer** und **Abstand** sind je Raum einstellbar.
+- **Es wird nicht nachgestellt,** wenn das nichts bringt: Ofen oder Sonne heizen den Raum über das Ziel, die Temperatur
+  ändert sich gerade schnell (offenes Fenster), oder die Anlage schafft nicht mehr. Hat sie ihren eigenen Sollwert noch nicht erreicht, wartet der
+  Adapter doppelt so lange und macht ohne Wirkung höchstens zwei Schritte.
+- **Statuszeile:** Auf der Gerätekarte und im Reiter *Räume & Zeitpläne* steht, was gerade passiert und was als
+  Nächstes kommt, zum Beispiel „Raum 0,9 °C zu kalt seit 20:30 Uhr. Kommt er dem Ziel nicht von selbst näher, geht
+  der Sollwert der Anlage um 21:00 Uhr auf 22,5 °C.“ (Datenpunkt `regulation.sensors.correctionStatus`).
+- **Abstand ohne Neustart ändern:** Datenpunkt `regulation.sensors.correctionInterval`, 1 bis 180 Minuten, gilt
+  sofort. Es gilt immer, was zuletzt geändert wurde: Der Datenpunkt übernimmt die Einstellung nur, wenn sie dort neu
+  gespeichert wird; sonst behält er seinen Wert, auch nach einem Neustart.
+- **Vorsicht unter 10 Minuten:** Ein Raum reagiert langsam. Wer zu schnell nachstellt, schießt über das Ziel hinaus,
+  und die Temperatur schwingt. Empfohlen sind 30 Minuten. Nach einem Schritt wartet die Regel im Bild
+  deshalb immer mindestens 10 Minuten auf eine Wirkung.
+
 **Frostschutz:** Unter der eingestellten Raumtemperatur heizt der Adapter auf 10 °C – auch wenn
 der Plan „Aus“ vorsieht. 0 schaltet den Frostschutz ab.
 
@@ -457,6 +491,8 @@ Leistungsgrenze annimmt, steht in `<Gerät>.info.demandCapable` (`unknown`, `yes
 | `sensors.outside` · `room` · `humidity` |  | verwendete Sensorwerte |
 | `sensors.…Source` · `…Status` · `…Kind` | Status: ok · fallback · missing; Kind: ble · dp · internal | Quelle im Klartext, Stand und Art je Sensor |
 | `sensors.correction` · `target` · `note` |  | Sensorkorrektur, Ziel am Raumsensor, Hinweis auf fehlenden Datenpunkt |
+| `sensors.correctionInterval` | 1 bis 180 min | schreibbar: frühestens alle … Minuten nachstellen, gilt sofort |
+| `sensors.correctionStatus` |  | was die Sensorkorrektur gerade tut und was als Nächstes kommt |
 
 Vorabstände von 1.0.0 führten diese Datenpunkte unter `<Gerät>.regel.*`. Der Adapter zieht sie beim
 Start einmal um (Schalter, Wochenplan, Abwesenheit, Verlauf und eigene History-Einstellungen bleiben

@@ -939,9 +939,10 @@
                                 "type": "textSendTo",
                                 "container": "html",
                                 "command": "fuehlerWert",
-                                "jsonData": "{\"id\":${JSON.stringify(data.feuchteDp ?? \"\")},\"art\":\"feuchte\"}",
+                                "jsonData": "{\"id\":${JSON.stringify(data.feuchteDp ?? \"\")},\"art\":\"feuchte\",\"alter\":${JSON.stringify(data.feuchteAlterMin ?? \"\")}}",
                                 "alsoDependsOn": [
-                                    "feuchteDp"
+                                    "feuchteDp",
+                                    "feuchteAlterMin"
                                 ],
                                 "hidden": "data.feuchteQuelle !== 'dp'",
                                 "xs": 12,
@@ -949,6 +950,21 @@
                                 "md": 3,
                                 "lg": 3,
                                 "xl": 3
+                            },
+                            {
+                                "attr": "feuchteAlterMin",
+                                "type": "number",
+                                "label": "labelFeuchteAlter",
+                                "min": 5,
+                                "max": 240,
+                                "xs": 12,
+                                "sm": 6,
+                                "md": 4,
+                                "lg": 4,
+                                "xl": 4,
+                                "hidden": "data.feuchteQuelle !== 'dp'",
+                                "help": "helpFeuchteAlter",
+                                "newLine": true
                             },
                             {
                                 "attr": "_raumLese",
@@ -1136,8 +1152,11 @@
                             "stufenErsatz",
                             "raumQuelle",
                             "raumDp",
+                            "raumAlterMin",
                             "fuehlerWeg",
                             "korrAbstandMin",
+                            "korrAbweichungK",
+                            "korrDauerMin",
                             "raumTraegeMin",
                             "frostAb"
                         ],
@@ -2471,9 +2490,10 @@
                                 "type": "textSendTo",
                                 "container": "html",
                                 "command": "fuehlerWert",
-                                "jsonData": "{\"id\":${JSON.stringify(data.raumDp ?? \"\")},\"art\":\"raum\"}",
+                                "jsonData": "{\"id\":${JSON.stringify(data.raumDp ?? \"\")},\"art\":\"raum\",\"alter\":${JSON.stringify(data.raumAlterMin ?? \"\")}}",
                                 "alsoDependsOn": [
-                                    "raumDp"
+                                    "raumDp",
+                                    "raumAlterMin"
                                 ],
                                 "hidden": "data.raumQuelle !== 'dp'",
                                 "xs": 12,
@@ -2481,6 +2501,21 @@
                                 "md": 3,
                                 "lg": 3,
                                 "xl": 3
+                            },
+                            {
+                                "attr": "raumAlterMin",
+                                "type": "number",
+                                "label": "labelRaumAlter",
+                                "min": 5,
+                                "max": 240,
+                                "xs": 12,
+                                "sm": 6,
+                                "md": 4,
+                                "lg": 4,
+                                "xl": 4,
+                                "hidden": "data.raumQuelle !== 'dp'",
+                                "help": "helpRaumAlter",
+                                "newLine": true
                             },
                             {
                                 "attr": "fuehlerWeg",
@@ -2523,7 +2558,7 @@
                                 "attr": "korrAbstandMin",
                                 "type": "number",
                                 "label": "labelKorrAbstand",
-                                "min": 10,
+                                "min": 1,
                                 "max": 180,
                                 "xs": 12,
                                 "sm": 6,
@@ -2532,6 +2567,35 @@
                                 "xl": 4,
                                 "hidden": "data.raumQuelle !== 'dp' || data.fuehlerWeg === 'modul'",
                                 "help": "helpKorrAbstand"
+                            },
+                            {
+                                "attr": "korrAbweichungK",
+                                "type": "number",
+                                "label": "labelKorrAbweichung",
+                                "min": 0.3,
+                                "max": 2,
+                                "step": 0.1,
+                                "xs": 12,
+                                "sm": 6,
+                                "md": 4,
+                                "lg": 4,
+                                "xl": 4,
+                                "hidden": "data.raumQuelle !== 'dp' || data.fuehlerWeg === 'modul'",
+                                "help": "helpKorrAbweichung"
+                            },
+                            {
+                                "attr": "korrDauerMin",
+                                "type": "number",
+                                "label": "labelKorrDauer",
+                                "min": 10,
+                                "max": 180,
+                                "xs": 12,
+                                "sm": 6,
+                                "md": 4,
+                                "lg": 4,
+                                "xl": 4,
+                                "hidden": "data.raumQuelle !== 'dp' || data.fuehlerWeg === 'modul'",
+                                "help": "helpKorrDauer"
                             },
                             {
                                 "attr": "_tWeg",

@@ -93,6 +93,8 @@ export interface RaumStand {
     raumQuelle?: string;
     anlageSoll?: number | null;
     korrektur?: number | null;
+    /** Statuszeile der Sensorkorrektur, vom Adapter in der Systemsprache */
+    korrStatus?: string;
     an?: boolean;
     ueAktiv?: boolean;
 }
@@ -1049,6 +1051,14 @@ export function ZeitplaeneAnsicht(props: AnsichtProps): React.JSX.Element {
                             {zeichen('→')}
                             {kachel(tx('kopfAnlage'), anlageWert, anlageUnter, 'fk-zp-anlage')}
                         </Box>
+                        {r && r.korrStatus ? (
+                            <Box
+                                className="fk-zp-korrstatus"
+                                sx={{ mt: 1, fontSize: '0.9em', lineHeight: 1.45, color: 'text.secondary', overflowWrap: 'anywhere' }}
+                            >
+                                {r.korrStatus}
+                            </Box>
+                        ) : null}
                         {blockKopf(tx('blockPlan'))}
                     </>
                 ) : null}

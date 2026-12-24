@@ -78,6 +78,8 @@ describe('Regelung: Umzug regel.* -> regulation.*', () => {
             // surplus.* (solarklimatisieren) ist neu in 1.2.5 und hat keine regel.*-Herkunft -> kein Umzug
             ...Object.keys(regel.DATENPUNKTE_REGEL)
                 .filter(f => !f.startsWith('surplus.'))
+                // ebenso die Statuszeile und der Abstand der Sensorkorrektur (Issue #29)
+                .filter(f => !['sensors.correctionInterval', 'sensors.correctionStatus'].includes(f))
                 .map(f => `${regel.WURZEL}.${f}`),
             'info.demandCapable',
         ]);

@@ -263,6 +263,8 @@ Vorhanden, wenn: das Modul sich einmal gemeldet hat (für jedes Gerät angelegt;
 | `<Gerät>.regulation.schedule.nextLevel` | Nächste Temperaturstufe | string |  | R |
 | `<Gerät>.regulation.schedule.weekJson` | Wochenplan | string |  | RW |
 | `<Gerät>.regulation.sensors.correction` | Sensorkorrektur am Sollwert der Anlage | number | K | R |
+| `<Gerät>.regulation.sensors.correctionInterval` | Frühestens alle … Minuten nachstellen (gilt sofort) | number | min | RW |
+| `<Gerät>.regulation.sensors.correctionStatus` | Sensorkorrektur: was gerade passiert und was als Nächstes kommt | string |  | R |
 | `<Gerät>.regulation.sensors.humidity` | Verwendete Luftfeuchte | number | % | R |
 | `<Gerät>.regulation.sensors.humidityKind` | Feuchtesensor: Art der Quelle | string |  | R |
 | `<Gerät>.regulation.sensors.humiditySource` | Feuchtesensor | string |  | R |

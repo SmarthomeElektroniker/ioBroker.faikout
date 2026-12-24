@@ -1766,6 +1766,93 @@ describe('Regelung: Zusammenspiel im Adapter (main.js + Anlage)', () => {
         expect(themen(anlage, 'control').length - vorher).to.be.at.most(4);
     });
 
+    describe('Sensorkorrektur im Betrieb (Issue #29)', () => {
+        const zeile = (mehr = {}) => ({
+            regelProbelauf: false,
+            regelGeraete: [{ geraet: 'Plan N', raumQuelle: 'dp', raumDp: 'alias.0.raum', ...mehr }],
+        });
+        const DP = 'Plan_N.regulation.sensors.correctionInterval';
+        const STATUS = 'Plan_N.regulation.sensors.correctionStatus';
+        const start = async (konfig, alt = null) => {
+            const { a, uhr } = aufbau(konfig, START);
+            if (alt) {
+                a.werte = alt.werte;
+                a.objekte = alt.objekte;
+            }
+            const anlage = new Anlage({ name: 'Plan N', target: 21, mode: 'heat', temp: 24 });
+            const status = anlage.status.bind(anlage);
+            anlage.status = () => ({ ...status(), achome: anlage.temp }); // Fuehler der Anlage
+            a.fremd.set('alias.0.raum', { val: 20.1, ts: START });
+            await laufen(a, uhr, anlage, 2);
+            return { a, uhr, anlage };
+        };
+
+        it('Abstand als Datenpunkt: Vorgabe 30, ab 1 Minute, sofort gültig; Unsinn wird abgelehnt', async () => {
+            const { a } = await start(zeile());
+            expect(a.wert(DP)).to.equal(30);
+            expect(await a.regelung.schalter('Plan_N', 'sensors.correctionInterval', 1)).to.equal(true);
+            expect(a.regelung.geraete.get('Plan_N').korrAbstandMin).to.equal(1);
+            for (const x of [0, 181, -5, 'abc', '', null, true]) {
+                expect(await a.regelung.schalter('Plan_N', 'sensors.correctionInterval', x), String(x)).to.equal(false);
+                expect(a.wert(DP), String(x)).to.equal(1);
+            }
+        });
+
+        it('es gilt, was zuletzt geändert wurde: Neustart lässt den Datenpunkt, eine geänderte Einstellung übernimmt', async () => {
+            const eins = (await start(zeile({ korrAbstandMin: 45 }))).a;
+            expect(eins.wert(DP)).to.equal(45);
+            await eins.regelung.schalter('Plan_N', 'sensors.correctionInterval', 5);
+            const zwei = (await start(zeile({ korrAbstandMin: 45 }), eins)).a;
+            expect(zwei.wert(DP), 'Einstellung unverändert').to.equal(5);
+            const drei = (await start(zeile({ korrAbstandMin: 60 }), zwei)).a;
+            expect(drei.wert(DP), 'Einstellung geändert').to.equal(60);
+            const vier = (await start(zeile({ korrAbstandMin: 60 }), drei)).a;
+            expect(vier.wert(DP)).to.equal(60);
+        });
+
+        it('Fall aus dem Issue: Anlage misst 3 °C zu viel, Raum 0,9 °C zu kalt -> Statuszeile und nach 30 min ein Schritt', async () => {
+            const { a, uhr, anlage } = await start(zeile());
+            const messen = () => {
+                anlage.temp = 24;
+                a.fremd.set('alias.0.raum', { val: 20.1, ts: uhr.t });
+            };
+            await laufen(a, uhr, anlage, 3, messen);
+            expect(a.wert(STATUS)).to.match(
+                /^Raum 0,9 °C zu kalt seit 21:3\d Uhr\. Kommt er dem Ziel nicht von selbst näher, geht der Sollwert der Anlage um 22:0\d Uhr auf 21,5 °C\.$/,
+            );
+            await laufen(a, uhr, anlage, 35, messen);
+            expect(themen(anlage, 'temp')).to.eql(['21.5']);
+            expect(a.wert('Plan_N.regulation.sensors.correction')).to.equal(0.5);
+        });
+
+        it('Gültigkeit: Vorgabe 15 min, mit 75 min bleibt ein selten meldender Sensor führend', async () => {
+            const kurz = await start(zeile());
+            await laufen(kurz.a, kurz.uhr, kurz.anlage, 20);
+            expect(kurz.a.wert('Plan_N.regulation.sensors.roomKind')).to.equal('internal');
+            expect(kurz.a.wert(STATUS)).to.contain('fehlt ein frischer Wert');
+            const lang = await start(zeile({ raumAlterMin: 75, feuchteQuelle: 'dp', feuchteDp: 'alias.0.rh', feuchteAlterMin: 75 }));
+            lang.a.fremd.set('alias.0.rh', { val: 51, ts: START });
+            await laufen(lang.a, lang.uhr, lang.anlage, 60);
+            expect(lang.a.wert('Plan_N.regulation.sensors.roomKind')).to.equal('dp');
+            expect(lang.a.wert('Plan_N.regulation.sensors.humidityKind')).to.equal('dp');
+            expect(lang.a.wert('Plan_N.regulation.demand.reason')).to.not.contain('veraltet');
+            await laufen(lang.a, lang.uhr, lang.anlage, 20);
+            expect(lang.a.wert('Plan_N.regulation.sensors.roomKind')).to.equal('internal');
+        });
+
+        it('Grenzen der Einstellungen; ohne eigenen Raumsensor bleibt die Statuszeile leer', async () => {
+            const werte = c => {
+                const k = require('../lib/regel').konfigAusInstanz(c).fuer('A', 'A').konfig;
+                return [k.raumAlterMs / 60000, k.feuchteAlterMs / 60000, k.korrAbstandMs / 60000, k.korrAbweichungK, k.korrDauerMs / 60000];
+            };
+            const krumm = { geraet: 'A', raumAlterMin: 1, feuchteAlterMin: 999, korrAbstandMin: 0, korrAbweichungK: 9, korrDauerMin: 1 };
+            expect(werte({ regelGeraete: [krumm] })).to.eql([5, 240, 1, 2, 10]);
+            expect(werte({})).to.eql([15, 30, 30, 0.5, 30]);
+            const { a } = await start({ regelProbelauf: false });
+            expect(a.wert(STATUS)).to.equal('');
+        });
+    });
+
     it('Neustart mitten im Entfeuchten: Eingriff laeuft weiter, kein Handeingriff, kein zweiter Befehl', async () => {
         const sommer = ort(2026, 7, 15, 14, 0);
         const kuehlSzenen = [{ name: 'Tag', mode: 'cool', soll: 24 }];

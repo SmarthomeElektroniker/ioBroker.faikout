@@ -328,6 +328,17 @@ guide exists in [English](docs/en/README.md) and [German](docs/de/README.md).
 - New: **ATXM-A** (20, 25, 35, 50) in the model list. For ATXM-A and FTXM-A the **fan speeds per level** come from
   the Daikin data book: the airflow – and with it the COP – is right from the start, on “auto” too, and no longer
   depends on learned speeds. (#28)
+- New: **validity of your own sensor values** adjustable per room – temperature (default 15 min) and humidity (default
+  30 min), 5 to 240 min, for sensors that rarely report. (#29)
+- New: the interval **“Readjust at the earliest every … minutes”** can be changed without a restart via the writable
+  data point `regulation.sensors.correctionInterval` and starts at 1 minute (default stays 30). Whatever was changed
+  last applies, data point or setting. (#29)
+- Changed: the **sensor correction** now also works when the unit permanently measures off its own setpoint: if the
+  room stays off the target for 30 minutes and does not get closer by itself, the setpoint moves one step, then waits
+  for the interval. Deviation and duration are adjustable, the limit of ±3 °C stays, and it pauses while a stove or the
+  sun heats the room. Units that reach their own setpoint are corrected as before. (#29)
+- New: a **status line** says in plain words what the sensor correction is doing and what comes next – on the unit card,
+  in the tab “Rooms & schedules” and in `regulation.sensors.correctionStatus`. (#29)
 
 ### 1.3.1 (2026-12-22)
 - Compressor speed with newer module firmware (#26): the module reports it as `compfreq` instead of

@@ -1853,6 +1853,7 @@ describe('Device-Manager: Regelung auf der Karte', () => {
                     'raumArt',
                     'raumZiel',
                     'korrektur',
+                    'korrStatus',
                     'anlageSoll',
                     'an',
                     'planAktiv',
@@ -2453,6 +2454,21 @@ describe('Device-Manager: Regelung auf der Karte', () => {
 });
 
 describe('Device-Manager: Fuehlerkorrektur neben der Solltemperatur', () => {
+    it('Statuszeile der Sensorkorrektur: nur mit Datenpunkt, ausgeblendet ohne Text', async () => {
+        const a = await adapterMitGeraet();
+        const id = [...a.objekte.values()].find(x => x.type === 'device')._id.slice(a.namespace.length + 1);
+        const rel = 'regulation.sensors.correctionStatus';
+        expect((await kartenLaden(a)).karten[0].customInfo.schema.items.regelKorrStatus).to.equal(undefined);
+        a.objekte.set(`${id}.${rel}`, { _id: `${a.namespace}.${id}.${rel}`, type: 'state', common: { type: 'string' }, native: {} });
+        const e = (await kartenLaden(a)).karten[0].customInfo.schema.items.regelKorrStatus;
+        expect(e.dependsOnStates).to.eql({ t: `${a.namespace}.${id}.${rel}` });
+        expect(e.hidden).to.equal('!_states.t?.val');
+        for (const l of SPRACHEN) {
+            const html = new Function('_states', `return \`${e.text.func[l]}\``)({ t: { val: 'Raum <b>passt' } });
+            expect(html, l).to.contain('passt').and.to.not.contain('<b>');
+        }
+    });
+
     it('Etikett nur mit Datenpunkt regulation.sensors.correction und nur bei wirksamer Korrektur', async () => {
         const a = await adapterMitGeraet();
         const id = [...a.objekte.values()].find(x => x.type === 'device')._id.slice(a.namespace.length + 1);
