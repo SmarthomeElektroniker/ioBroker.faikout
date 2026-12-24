@@ -288,7 +288,22 @@ since the previous cycle, electricity of the cycle (from the reported power) and
 below `<unit>.defrost.*`, the last 50 cycles in `listJson`. For indoor units assigned to an outdoor unit in
 the tab *Multi split* it is counted once per outdoor unit (`outdoorUnits.<unit>.defrost.*`). The source is
 the report of the module first (`action` = `defrosting` or `antifreeze`), otherwise the estimate from the
-measured values (the unit heats, the compressor runs, the coil is colder than the room air); `source` says
+refrigerant temperature `liquid`, which the unit measures **at the indoor unit**. During defrosting it drops
+steeply there, often below −20 °C:
+
+```
+ liquid
+ +35 °C ──╮                        ╭── heating again
+          │                        │
+   0 °C ┄┄┼┄ start           end ┄┄┼┄┄
+ −10 °C ┄┄┼┄ reported from here    │
+          ╰────────────────────────╯
+ −20 °C      defrosting, 5 to 7 min
+```
+
+It is reported from −10 °C on; start and duration then count back to 0 °C, and the cycle only ends above 0 °C
+again. A coil that is merely at room temperature after a pause is not defrosting. While cooling and in the
+automatic mode nothing is estimated, only the report of the module counts there. `source` says
 where the last cycle came from. There is deliberately no warning about frequent defrosting: between 0 and
 5 °C and with humid air it is normal.
 
@@ -610,8 +625,10 @@ load, right after start-up and on “auto” without a learned speed a note is s
 
 What is **not** calculated:
 
-- **Defrosting** (heating, coil colder than the room): no heat, flag `efficiency.defrosting`. The electricity
-  of that time still counts towards the daily COP – just like on the bill.
+- **Defrosting** (heating, `liquid` at the indoor unit at −10 °C or below): no heat, flag
+  `efficiency.defrosting`. The electricity of that time still counts towards the daily COP – just like on the bill.
+- **Warming up** (`state` = `preheating`): the compressor runs but the coil is still colder than the room, e.g. when
+  starting after a pause. No heat arrives yet: output 0, no COP; the electricity counts.
 - **Compressor paused:** output 0.
 - **Cooling:** sensible cooling only. Dehumidification (latent) is added only if a sensor permanently
   measures temperature and humidity at the outlet and the unit reports its room humidity; otherwise the
@@ -673,7 +690,7 @@ permanently, the adapter can **measure instead of estimating** (checkbox below t
 | `heatOutput`, `coolingOutput` | heat and cooling output in kW |
 | `cop` | COP or EER now, smoothed over about five minutes |
 | `airflow`, `outletTemperature` | airflow in m³/h, outlet temperature (estimated or measured) |
-| `state`, `defrosting` | what the unit is doing (heating, cooling, defrosting, idle, off, unavailable) |
+| `state`, `defrosting` | what the unit is doing (heating, cooling, preheating, defrosting, idle, off, unavailable) |
 | `quality`, `uncertainty`, `missing` | quality (estimated, calibrated, measured, unavailable), uncertainty in %, missing values |
 | `heat.today/yesterday/thisMonth/lastMonth`, `cold.…` | heat and cooling energy in kWh |
 | `copToday/Yesterday/ThisMonth/LastMonth`, `eer…` | heat ÷ electricity over the same period |

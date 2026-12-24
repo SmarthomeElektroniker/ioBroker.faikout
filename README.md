@@ -319,6 +319,13 @@ guide exists in [English](docs/en/README.md) and [German](docs/de/README.md).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- Fixed: while heating, **defrosting** was reported by mistake whenever the compressor started again after a pause
+  (`efficiency.defrosting`, `defrost.*`). The estimate now needs a refrigerant temperature at the indoor unit
+  (`liquid`) of −10 °C or below; start and duration count back to the moment it fell below 0 °C, and the cycle ends
+  above 0 °C. A coil that is merely still cold is shown as the new state `preheating` in `efficiency.state` (no heat,
+  no COP). Cooling and the reports of the module are unchanged. (#27)
+
 ### 1.3.1 (2026-12-22)
 - Compressor speed with newer module firmware (#26): the module reports it as `compfreq` instead of
   `comp` (Hz by default, rpm with `ha.comprpm`). The adapter now recognises the unit, converts the value and continues

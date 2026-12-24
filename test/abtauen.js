@@ -83,14 +83,28 @@ describe('Abtauphasen: Kern', () => {
         expect(r.phase.source).to.equal('firmware');
     });
 
-    it('Schätzung beginnt nur, wenn der Verdichter vorher lange genug lief (beginnErlaubt)', () => {
+    it('Schätzung: der Beginn gilt rückwirkend ab dem Unterschreiten von 0 °C (kalt), samt Strom und Außentemperatur', () => {
         const z = ab.neuerZustand();
-        expect(ab.melden(z, an(600, { beginnErlaubt: false }), T0).ereignis).to.equal(null);
-        expect(z.laeuft).to.equal(null);
-        expect(ab.melden(z, an(600, { beginnErlaubt: true }), T0 + MIN).ereignis).to.equal('beginn');
-        // läuft die Phase, zählt beginnErlaubt nicht mehr
-        expect(ab.melden(z, an(600, { beginnErlaubt: false }), T0 + 2 * MIN).ereignis).to.equal(null);
-        expect(z.laeuft).to.not.equal(null);
+        ab.melden(z, { ...aus(1200), kalt: true }, T0);
+        ab.melden(z, { ...aus(1200), kalt: true }, T0 + 30000);
+        expect(ab.melden(z, an(1200, { aussen: 7 }), T0 + MIN).ereignis).to.equal('beginn');
+        ab.melden(z, aus(), T0 + 5 * MIN);
+        const r = ab.takt(z, T0 + 7 * MIN);
+        expect(r.phase).to.deep.include({ start: T0, durationMin: 5, outside: 2, kWh: 0.1 });
+    });
+
+    it('nur kurz unter 0 °C, ohne Abtauen: keine Phase, und der alte Beginn zählt später nicht mit', () => {
+        const z = ab.neuerZustand();
+        ab.melden(z, { ...aus(), kalt: true }, T0);
+        expect(ab.melden(z, aus(), T0 + MIN).ereignis).to.equal(null);
+        expect(z.kalt).to.equal(null);
+        ab.melden(z, an(), T0 + 5 * MIN);
+        expect(z.laeuft.start).to.equal(T0 + 5 * MIN);
+        // liegt das Unterschreiten zu lange zurück, beginnt die Phase jetzt
+        const y = ab.neuerZustand();
+        ab.melden(y, { ...aus(), kalt: true }, T0);
+        ab.melden(y, an(), T0 + ab.KALT_MAX_MS + 1);
+        expect(y.laeuft.start).to.equal(T0 + ab.KALT_MAX_MS + 1);
     });
 
     it('Höchstdauer 30 min: abgeschlossen und gekennzeichnet; erst nach einer Entwarnung beginnt eine neue', () => {
@@ -197,7 +211,7 @@ describe('Abtauphasen: am Adapter', () => {
         };
         return a;
     };
-    const schaetzung = (geschaetzt, extra = {}) => ({ geschaetzt, seitStartSek: 900, aussen: 1.5, leistungW: 600, ...extra });
+    const schaetzung = (geschaetzt, extra = {}) => ({ geschaetzt, aussen: 1.5, leistungW: 600, ...extra });
 
     it('Single-Split: Kanal <Gerät>.defrost entsteht mit der ersten Meldung, Zähler stehen auf 0', async () => {
         const a = attrappe();
@@ -216,8 +230,7 @@ describe('Abtauphasen: am Adapter', () => {
         const a = attrappe();
         const x = new ab.Abtauen(a);
         const g = a.geraete.get('Wohnen');
-        // kein Vorlauf des Verdichters nötig, wenn die Firmware es sagt
-        await x.status('Wohnen', g, { action: 'defrosting' }, schaetzung(false, { seitStartSek: 10 }), T0);
+        await x.status('Wohnen', g, { action: 'defrosting' }, schaetzung(false), T0);
         expect(a.werte.get('Wohnen.defrost.active')).to.equal(true);
         await x.status('Wohnen', g, { liquid: 5 }, schaetzung(true), T0 + 2 * MIN); // action unverändert: gilt weiter
         await x.status('Wohnen', g, { action: 'heating' }, schaetzung(false), T0 + 4 * MIN);
@@ -238,16 +251,6 @@ describe('Abtauphasen: am Adapter', () => {
         await y.status('Wohnen', g, { liquid: 35 }, schaetzung(false), T0 + 65 * MIN);
         expect(a.werte.get('Wohnen.defrost.countToday')).to.equal(2);
         expect(a.werte.get('Wohnen.defrost.lastInterval')).to.equal(56);
-    });
-
-    it('Schätzung: beginnt nicht beim Kaltstart (Verdichter läuft erst kurz)', async () => {
-        const a = attrappe();
-        const x = new ab.Abtauen(a);
-        const g = a.geraete.get('Wohnen');
-        await x.status('Wohnen', g, { liquid: 15 }, schaetzung(true, { seitStartSek: 40 }), T0);
-        expect(a.werte.get('Wohnen.defrost.active')).to.equal(false);
-        await x.status('Wohnen', g, { liquid: 15 }, schaetzung(true, { seitStartSek: 400 }), T0 + 6 * MIN);
-        expect(a.werte.get('Wohnen.defrost.active')).to.equal(true);
     });
 
     it('ausgeschaltete Anlage: eine stehen gebliebene Firmware-Aussage gilt nicht weiter', async () => {

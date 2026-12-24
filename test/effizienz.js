@@ -235,6 +235,62 @@ describe('Effizienz: Wirksamkeit (Vorabschätzung)', () => {
     });
 });
 
+describe('Effizienz: Abtauen verfolgen (liquid am Innengerät)', () => {
+    /** Folge von [Sekunde, liquid] durch die Erkennung schicken; liefert je Schritt laeuft und kaltSeit. */
+    const folge = (werte, e = {}, start = null) => {
+        let z = start;
+        return werte.map(([s, tRef]) => {
+            z = rechnen.abtauVerfolgen(z, { power: true, mode: 'heat', comp: 60, tEin: 21, tRef, ...e }, s * 1000);
+            return z && { laeuft: z.laeuft, kaltSeit: z.kaltSeit, z };
+        });
+    };
+    const laeuft = (...a) => folge(...a).map(x => !!x && x.laeuft);
+
+    it('Wiederanlauf nach einer Pause (18,5 bis 22,5 °C) und kurzes Streifen auf -3 °C: nie', () => {
+        expect(laeuft([[0, 35], [600, 22.5], [630, 18.5], [660, 19], [690, 30]])).to.eql([false, false, false, false, false]);
+        expect(laeuft([[0, 35], [600, 5], [630, -3], [660, -1], [690, 4]])).to.eql([false, false, false, false, false]);
+    });
+
+    it('erst ab -10 °C, Beginn rückwirkend ab 0 °C, Ende erst über 0 °C', () => {
+        const r = folge([[0, 35], [600, 4], [620, -2], [640, -9.9], [660, -10], [700, -21], [900, -9], [960, -0.5], [970, 0], [980, 0.5]]);
+        expect(r.map(x => x.laeuft)).to.eql([false, false, false, false, true, true, true, true, true, false]);
+        expect(r[4].kaltSeit).to.equal(620000);
+        expect(r[9].kaltSeit).to.equal(null);
+    });
+
+    it('Lücke in den Messwerten: Sprung von +35 direkt auf -18 °C wird erkannt', () => {
+        const r = folge([[0, 35], [600, -18]]);
+        expect(r[1]).to.deep.include({ laeuft: true, kaltSeit: 600000 });
+    });
+
+    it('Verdichter steht beim Umschalten kurz: die Phase läuft weiter', () => {
+        const vor = folge([[0, 35], [600, -18]])[1].z;
+        expect(laeuft([[630, -15]], { comp: 0 }, vor)).to.eql([true]);
+        expect(laeuft([[660, -20]], {}, folge([[630, -15]], { comp: 0 }, vor)[0].z)).to.eql([true]);
+    });
+
+    it('Kühlen, Entfeuchten, Automatik, Lüfter und Aus: nie, auch nicht bei -10 °C und darunter', () => {
+        for (const mode of ['cool', 'dry', 'heat_cool', 'fan_only']) {
+            expect(laeuft([[0, 12], [600, -10], [900, -22]], { mode }), mode).to.eql([false, false, false]);
+            const r = rechnen.schaetzen({ power: true, mode, fan: 'high', comp: 60, tEin: 24, tRef: -12, pEl: 500 }, konfig());
+            expect(r.abtauen, mode).to.equal(false);
+        }
+        expect(laeuft([[0, 35], [600, -18]], { power: false })).to.eql([false, false]);
+    });
+
+    it('kalter Rest aus dem Kühlen löst beim Umschalten auf Heizen nichts aus; das nächste echte Abtauen zählt', () => {
+        const kuehl = rechnen.abtauVerfolgen(null, { power: true, mode: 'cool', comp: 60, tEin: 24, tRef: -12 }, 0);
+        expect(kuehl).to.equal(null);
+        const r = folge([[10, -12], [40, -11], [70, -4], [100, 15], [130, 30], [2000, -5], [2030, -18]], {}, kuehl);
+        expect(r.map(x => x.laeuft)).to.eql([false, false, false, false, false, false, true]);
+        expect(r[6].kaltSeit).to.equal(2000000);
+    });
+
+    it('Adapterstart mitten im Abtauen: nach 5 min Heizbetrieb gilt auch ein nie warm gesehenes Register', () => {
+        expect(laeuft([[0, -20], [120, -20], [299, -20], [300, -20]])).to.eql([false, false, false, true]);
+    });
+});
+
 describe('Effizienz: Schätzung', () => {
     const k = konfig();
     const basis = { power: true, mode: 'heat', fan: 'mediumHigh', rpm: 220, comp: 2400, tEin: 23, tRef: 31, pEl: 500 };
@@ -253,8 +309,15 @@ describe('Effizienz: Schätzung', () => {
         expect(r.unsicher).to.eql([]);
     });
 
-    it('die Handmessung vom 21.11.2026 (Lüfter 0, liquid 6,5 °C bei 23 °C Raum) ist Abtauen: Leistung 0, Kennzeichen gesetzt', () => {
-        const r = rechnen.schaetzen({ ...basis, rpm: 0, comp: 3960, tRef: 6.5 }, k);
+    it('Register kälter als der Raum, aber nicht eiskalt: Vorwärmen - kein Abtauen, Leistung 0, kein COP', () => {
+        for (const tRef of [18.5, 21.9, 6.5, 0, -3, -9.9]) {
+            const r = rechnen.schaetzen({ ...basis, comp: 3960, tRef }, k);
+            expect(r, `liquid ${tRef}`).to.deep.include({ art: 'vorwaermen', abtauen: false, leistungW: 0, cop: null });
+        }
+    });
+
+    it('Abtauen: liquid bei -10 °C oder darunter - Leistung 0, Kennzeichen gesetzt', () => {
+        const r = rechnen.schaetzen({ ...basis, rpm: 0, comp: 3960, tRef: -10 }, k);
         expect(r.art).to.equal('abtauen');
         expect(r.abtauen).to.equal(true);
         expect(r.leistungW).to.equal(0);
@@ -493,7 +556,8 @@ describe('Effizienz: Kalibrierung', () => {
     }
 
     it('verwirft Abtauen, Stillstand, kleinen Abstand und falsches Vorzeichen', () => {
-        expect(kalibrierung.pruefen({ art: 'heizen', tEin: 23, tRef: 6.5, tAus: 29.9, comp: 3960 }).grund).to.equal('abtauen');
+        expect(kalibrierung.pruefen({ art: 'heizen', tEin: 23, tRef: -18, tAus: 29.9, comp: 3960 }).grund).to.equal('abtauen');
+        expect(kalibrierung.pruefen({ art: 'heizen', tEin: 23, tRef: 6.5, tAus: 29.9, comp: 3960 }).grund).to.equal('vorzeichen');
         expect(kalibrierung.pruefen({ art: 'heizen', tEin: 23, tRef: 31, tAus: 30, comp: 0 }).grund).to.equal('steht');
         expect(kalibrierung.pruefen({ art: 'heizen', tEin: 23, tRef: 31, tAus: 30, rpm: 0 }).grund).to.equal('steht');
         expect(kalibrierung.pruefen({ art: 'heizen', tEin: 23, tRef: 25, tAus: 24.5 }).grund).to.equal('kleinerAbstand');
@@ -503,7 +567,7 @@ describe('Effizienz: Kalibrierung', () => {
         expect(kalibrierung.pruefen({ art: 'kuehlen', tEin: 26, tRef: 12, tAus: 15 }).ok).to.equal(true);
     });
 
-    it('die Handmessung vom 21.11.2026 wird als Abtauen verworfen und ergibt keine Kalibrierung', () => {
+    it('die Handmessung vom 21.11.2026 wird verworfen (Lüfter stand) und ergibt keine Kalibrierung', () => {
         const hand = [{ art: 'heizen', stufe: 'MH', tEin: 23, tRef: 6.5, tAus: 29.9, comp: 3960, rpm: 0 }];
         const r = kalibrierung.auswerten(hand, vorgaben, werte);
         expect(r.heizen).to.equal(null);

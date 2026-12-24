@@ -188,12 +188,12 @@ describe('Effizienz am Adapter', () => {
         }
         expect(n, 'fuenf Meldungen in 15 s: nichts geschrieben').to.equal(erste);
         uhr += 3000;
-        await e.status('Truhe', g, { ...HEIZT, fanfreq: 0, liquid: 5 });
+        await e.status('Truhe', g, { ...HEIZT, fanfreq: 0, liquid: -15 });
         expect(n, 'Abtauen beginnt: sofort').to.be.greaterThan(erste);
         expect(a.werte['Truhe.efficiency.defrosting']).to.equal(true);
         const danach = n;
         minuten(1);
-        await e.status('Truhe', g, { ...HEIZT, fanfreq: 0, liquid: 5 });
+        await e.status('Truhe', g, { ...HEIZT, fanfreq: 0, liquid: -15 });
         expect(n).to.be.greaterThan(danach);
     });
 
@@ -225,11 +225,67 @@ describe('Effizienz am Adapter', () => {
     it('Abtauen: Kennzeichen gesetzt, Leistung 0', async () => {
         const a = attrappe();
         const e = new Effizienz(a);
-        await e.status('Truhe', a.geraete.get('Truhe'), { ...HEIZT, fanfreq: 0, comp: 3960, achome: 23, liquid: 6.5 });
+        await e.status('Truhe', a.geraete.get('Truhe'), HEIZT);
+        minuten(1);
+        await e.status('Truhe', a.geraete.get('Truhe'), { ...HEIZT, fanfreq: 0, comp: 3960, achome: 23, liquid: -18 });
         expect(a.werte['Truhe.efficiency.defrosting']).to.equal(true);
         expect(a.werte['Truhe.efficiency.state']).to.equal('defrosting');
         expect(a.werte['Truhe.efficiency.heatOutput']).to.equal(0);
         expect(a.werte['Truhe.efficiency.cop']).to.equal(null);
+    });
+
+    it('Wiederanlauf nach einer Pause (liquid 18,5 bis 22,5 °C): kein Abtauen, sondern "preheating"; kein COP, der Strom zählt', async () => {
+        const a = attrappe();
+        const e = new Effizienz(a);
+        const g = a.geraete.get('Truhe');
+        a.einheiten.set('Truhe', { fanfreq: 'rpm' });
+        for (let i = 0; i < 20; i++) {
+            await e.status('Truhe', g, HEIZT);
+            minuten(1);
+        }
+        const z = e.zustand.get('Truhe');
+        const strom = z.zaehler.stromHeizen;
+        const waerme = z.zaehler.waerme;
+        // erster Messwert der Phase schliesst noch den geheizten Abschnitt davor ab
+        await e.status('Truhe', g, { ...HEIZT, achome: 24, liquid: 22.5 });
+        const bis = z.zaehler.waerme;
+        for (const liquid of [18.5, 20, 22.4]) {
+            uhr += 10000;
+            await e.status('Truhe', g, { ...HEIZT, achome: 24, liquid });
+            expect(a.werte['Truhe.efficiency.defrosting']).to.equal(false);
+            expect(a.werte['Truhe.efficiency.state']).to.equal('preheating');
+            expect(a.werte['Truhe.efficiency.cop']).to.equal(null);
+        }
+        expect(waerme).to.be.at.most(bis);
+        expect(z.zaehler.waerme).to.equal(bis);
+        expect(z.zaehler.stromHeizen).to.be.greaterThan(strom);
+    });
+
+    it('Verlauf bis -22 °C durch die ganze Kette: eine Phase mit richtiger Dauer; Streifen auf -3 °C zählt nicht; Kühlen nie', async () => {
+        const { Abtauen } = require('../lib/abtauen');
+        const a = attrappe();
+        const e = new Effizienz(a);
+        a.abtauen = new Abtauen(a);
+        const g = a.geraete.get('Truhe');
+        const fahren = async (kurve, mehr = {}) => {
+            for (const liquid of kurve) {
+                await e.status('Truhe', g, { ...HEIZT, ...mehr, liquid });
+                uhr += 30000;
+            }
+        };
+        const n = () => a.werte['Truhe.defrost.countToday'];
+        await fahren([34, 34, 34, 20, 5, -3, -2, 4, 20, 34, 34, 34, 34]);
+        expect(n()).to.equal(0);
+        // Meldungen alle 30 s: unter 0 °C von der 3. bis zur 14. Meldung = 11 * 30 s = 5,5 min
+        await fahren([34, 12, -5, -14, -20, -22, -22, -22, -21, -20, -18, -9, -4, 6, 25, 34, 34, 34, 34]);
+        expect(n()).to.equal(1);
+        expect(a.werte['Truhe.defrost.lastDuration']).to.equal(5.5);
+        expect(a.werte['Truhe.defrost.source']).to.equal('estimated');
+        // 600 W * 5,5 min = 55 Wh - auch der Strom vor dem Erkennen zaehlt mit
+        expect(a.werte['Truhe.defrost.lastEnergy']).to.equal(0.055);
+        await fahren([12, 8, -10, -15, -20, -20, -20, -20, 8, 12, 12, 12, 12], { mode: 'cool' });
+        expect(n()).to.equal(1);
+        expect(a.werte['Truhe.efficiency.defrosting']).to.equal(false);
     });
 
     it('sichert Mengen, Drehzahlen und Kalibrierungen im Geräteobjekt und lädt sie nach dem Neustart', async () => {
@@ -302,7 +358,7 @@ describe('Effizienz am Adapter', () => {
         // dann Abtauen: wird gezaehlt, aber nicht aufgenommen
         for (let i = 0; i < 3; i++) {
             minuten(1);
-            await e.status('Truhe', g, { ...HEIZT, fanfreq: 0, liquid: 5 });
+            await e.status('Truhe', g, { ...HEIZT, fanfreq: 0, liquid: -15 });
             await e.takt();
         }
         let stand = (await e.befehl('effizienzStand', {})).geraete.find(x => x.id === 'Truhe');
@@ -403,7 +459,7 @@ describe('Effizienz am Adapter', () => {
         expect(dazu.geraet.hand.punkte).to.have.lengthOf(1);
         expect(dazu.geraet.hand.heizen.stufen.MH.eps).to.be.closeTo(1.125, 0.001);
         // Abtauen zum Zeitpunkt
-        await e.status('Truhe', g, { ...HEIZT, fanfreq: 0, comp: 3960, achome: 23, liquid: 6.5 });
+        await e.status('Truhe', g, { ...HEIZT, fanfreq: 0, comp: 3960, achome: 23, liquid: -18 });
         const schlecht = await e.befehl('effizienzHand', { geraet: 'Truhe', aktion: 'hinzufuegen', zeit: uhr, tAus: 29.9 });
         expect(schlecht.error).to.match(/nicht brauchbar/);
         // uebernehmen -> Kalibrierung aus Handmessung

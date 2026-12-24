@@ -115,6 +115,9 @@ export interface AnsichtProps {
 }
 
 const ZUSTAND_TEXT = (laufzeitTexte as { ZUSTAND: Record<string, Record<string, string>> }).ZUSTAND;
+/** Was die Anlage gerade tut, wenn sie weder heizt noch kuehlt: Wert von efficiency.state und Satz in der Karte */
+const ART_ZUSTAND: Record<string, string> = { abtauen: 'defrosting', vorwaermen: 'preheating', stillstand: 'idle' };
+const ART_SATZ: Record<string, Schluessel> = { abtauen: 'zAbtauen', vorwaermen: 'zVorwaermen', stillstand: 'zStillstand' };
 const BAUFORM: Record<string, Schluessel> = { wand: 'bWand', truhe: 'bTruhe', kanal: 'bKanal', kassette: 'bKassette', decke: 'bDecke' };
 const GUETE: Record<string, Schluessel> = { estimated: 'geschaetzt', calibrated: 'kalibriert', measured: 'gemessen', unavailable: 'nichtVerfuegbar' };
 const HOECHSTENS = 30;
@@ -427,7 +430,7 @@ function Karte(props: AnsichtProps & { g: GeraetStand; start: boolean }): React.
     } else {
         const heute = g.mengen ? g.mengen.cop.today : null;
         // dieselben Woerter wie im Datenpunkt efficiency.state (lib/effizienz/texte.js)
-        const wort = ZUSTAND_TEXT[live.art === 'abtauen' ? 'defrosting' : live.art === 'stillstand' ? 'idle' : 'off'];
+        const wort = ZUSTAND_TEXT[ART_ZUSTAND[live.art] || 'off'];
         kurz = wort[sprache] || wort.en;
         if (typeof heute === 'number') {
             kurz += ` · ${t(sprache, 'copHeute')} ${zahl(heute, 1, sprache)}`;
@@ -545,7 +548,7 @@ function Karte(props: AnsichtProps & { g: GeraetStand; start: boolean }): React.
                                     {t(sprache, 'zeileLuft', zahl(live.luftstromM3h, 0, sprache), stufenName(sprache, live.stufe), zahl(live.tAus, 1, sprache))}
                                 </div>
                             ) : live ? (
-                                <div className="fk-e-blass">{t(sprache, live.art === 'abtauen' ? 'zAbtauen' : live.art === 'stillstand' ? 'zStillstand' : 'zAus')}</div>
+                                <div className="fk-e-blass">{t(sprache, ART_SATZ[live.art] || 'zAus')}</div>
                             ) : null}
                             {live && laeuft
                                 ? live.unsicher.map(u => (

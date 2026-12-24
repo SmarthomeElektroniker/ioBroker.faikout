@@ -287,7 +287,22 @@ vorigen Phase, Strom der Phase (aus der gemeldeten Leistung) sowie Anzahl und Da
 `<Gerät>.defrost.*`, die letzten 50 Phasen in `listJson`. Bei Innengeräten, die im Reiter *Multisplit*
 einem Außengerät zugeordnet sind, wird einmal je Außengerät gezählt (`outdoorUnits.<Anlage>.defrost.*`).
 Quelle ist zuerst die Meldung des Moduls (`action` = `defrosting` bzw. `antifreeze`), sonst die Schätzung
-aus den Messwerten (die Anlage heizt, der Verdichter läuft, das Register ist kälter als die Raumluft);
+aus der Kältemitteltemperatur `liquid`, die die Anlage **am Innengerät** misst. Beim Abtauen fällt sie dort
+steil ab, oft bis unter −20 °C:
+
+```
+ liquid
+ +35 °C ──╮                        ╭── heizt wieder
+          │                        │
+   0 °C ┄┄┼┄ Beginn         Ende ┄┄┼┄┄
+ −10 °C ┄┄┼┄ ab hier gemeldet      │
+          ╰────────────────────────╯
+ −20 °C       taut ab, 5 bis 7 min
+```
+
+Gemeldet wird erst ab −10 °C; Beginn und Dauer zählen dann rückwirkend ab 0 °C, und zu Ende ist die Phase erst
+wieder über 0 °C. Ein Register, das nach einer Pause nur raumkalt ist, ist kein Abtauen. Beim Kühlen und in der
+Betriebsart Automatik wird nichts geschätzt, dort zählt nur die Meldung des Moduls.
 `source` nennt, woher die letzte Phase stammt. Es gibt bewusst keine Warnung bei häufigem Abtauen: Zwischen
 0 und 5 °C und bei feuchter Luft ist das normal.
 
@@ -619,8 +634,10 @@ kurz nach dem Anlauf und bei „Auto“ ohne gelernte Drehzahl steht ein Hinweis
 
 Was **nicht** gerechnet wird:
 
-- **Abtauen** (Heizen, Register kälter als der Raum): keine Wärme, Kennzeichen `efficiency.defrosting`. Der
-  Strom dieser Zeit zählt aber in den Tages-COP – wie auf der Stromrechnung.
+- **Abtauen** (Heizen, `liquid` am Innengerät bei −10 °C oder darunter): keine Wärme, Kennzeichen
+  `efficiency.defrosting`. Der Strom dieser Zeit zählt aber in den Tages-COP – wie auf der Stromrechnung.
+- **Vorwärmen** (`state` = `preheating`): Der Verdichter läuft, das Register ist aber noch kälter als der Raum,
+  etwa beim Anlaufen nach einer Pause. Es kommt noch keine Wärme: Leistung 0, kein COP; der Strom zählt mit.
 - **Stillstand** des Verdichters: Leistung 0.
 - **Kühlen:** nur die fühlbare Kälte. Die Entfeuchtung (latent) kommt nur dazu, wenn ein Sensor dauerhaft
   Temperatur und Feuchte am Austritt misst und die Anlage ihre Raumfeuchte meldet; sonst ist die Kälteleistung
@@ -682,7 +699,7 @@ dauerhaft am Austritt, kann der Adapter **messen statt schätzen** (Haken unter 
 | `heatOutput`, `coolingOutput` | Wärme- bzw. Kälteleistung in kW |
 | `cop` | COP bzw. EER jetzt, über etwa fünf Minuten geglättet |
 | `airflow`, `outletTemperature` | Luftstrom in m³/h, Austrittstemperatur (geschätzt oder gemessen) |
-| `state`, `defrosting` | was die Anlage tut (heating, cooling, defrosting, idle, off, unavailable) |
+| `state`, `defrosting` | was die Anlage tut (heating, cooling, preheating, defrosting, idle, off, unavailable) |
 | `quality`, `uncertainty`, `missing` | Güte (estimated, calibrated, measured, unavailable), Unsicherheit in %, fehlende Werte |
 | `heat.today/yesterday/thisMonth/lastMonth`, `cold.…` | Wärme- bzw. Kältemenge in kWh |
 | `copToday/Yesterday/ThisMonth/LastMonth`, `eer…` | Wärme ÷ Strom über denselben Zeitraum |

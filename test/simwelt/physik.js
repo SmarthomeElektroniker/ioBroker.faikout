@@ -158,6 +158,7 @@ class Physik {
         this.qWirksam = 0;
         this.abtauen = false;
         this.abtauRest = 0;
+        this.abtauSek = 0;
         this.abtauZaehler = 0;
         this.abtauungen = 0;
         // eigener Zufall fuer den Austrittssensor: die Folge der Aussenluft bleibt, wie sie war
@@ -277,6 +278,7 @@ class Physik {
             this.integral = 0;
         } else if (this.abtauen) {
             this.abtauRest -= TAKT;
+            this.abtauSek += TAKT;
             fSoll = 45;
             if (this.abtauRest <= 0) {
                 this.abtauen = false;
@@ -313,6 +315,7 @@ class Physik {
                     this.abtauZaehler += TAKT * (aussen > -5 && aussen < 2 ? 1.5 : 1);
                     if (this.abtauZaehler >= p.abtauNach) {
                         this.abtauen = true;
+                        this.abtauSek = 0;
                         this.abtauungen++;
                         this.abtauRest = 240 + Math.floor(this.zufall() * 240);
                     }
@@ -437,7 +440,8 @@ class Physik {
             // Luefter (Anlauf), bleibt die alte Naeherung ueber die Frequenz.
             const naeherung = this.heizt ? 28 + 18 * anteil : 14 - 8 * anteil;
             const ausLuft = this.luft + (this.austrittWahr - this.luft) / this.epsWahr();
-            liquid = this.abtauen ? 2 : this.luefter > 0 ? ausLuft : naeherung;
+            // Abtauen: das Innengeraet ist Verdampfer, die Kaeltemitteltemperatur faellt steil bis -20 °C
+            liquid = this.abtauen ? Math.max(-20, this.luft + 8 - 0.7 * this.abtauSek) : this.luefter > 0 ? ausLuft : naeherung;
         }
         const w = {
             home: stufe(this.luft),
