@@ -1081,11 +1081,17 @@ describe('Simulator: Dienst (Ende-zu-Ende, lokaler aedes-Broker)', function () {
 
     it('schreibt die Messdatei, messung.js wertet sie aus', async () => {
         await new Promise(r => setTimeout(r, 100));
-        const k = auswerten(fs.readFileSync(ausgabe, 'utf8'));
+        const text = fs.readFileSync(ausgabe, 'utf8');
+        const k = auswerten(text);
         expect(Object.keys(k.module)).to.have.members(['welt/sim-s21', 'welt/sim-nodemand']);
         const m = k.module['welt/sim-s21'];
         expect(m.zeilen).to.be.at.least(5);
-        expect(m.energieKWh).to.be.above(0);
+        // Der Szenariowechsel oben stellt den Zaehler der Anlage auf 0: Energie nur bis dahin auswerten
+        const vorWechsel = text
+            .split('\n')
+            .filter(z => z.includes('"heizenKalterTag"'))
+            .join('\n');
+        expect(auswerten(vorWechsel).module['welt/sim-s21'].energieKWh).to.be.above(0);
         expect(m.befehle['command/temp'].anzahl).to.equal(1);
     });
 });
