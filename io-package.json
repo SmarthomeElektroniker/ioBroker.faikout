@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "faikout",
-    "version": "1.3.1",
+    "version": "1.4.0",
     "titleLang": {
       "en": "Faikout",
       "de": "Faikout",
@@ -75,6 +75,19 @@
       }
     ],
     "news": {
+      "1.4.0": {
+        "en": "Defrosting while heating is no longer reported by mistake (#27). ATXM-A in the model list, fan speeds per level for ATXM-A and FTXM-A (#28). Sensor correction: validity and interval adjustable, also works when the unit measures off its setpoint, with status line (#29)",
+        "de": "Abtauen wird beim Heizen nicht mehr fälschlich gemeldet (#27). ATXM-A in der Modellliste, Lüfterdrehzahlen je Stufe für ATXM-A und FTXM-A (#28). Sensorkorrektur: Gültigkeit und Abstand einstellbar, greift auch neben dem Anlagen-Sollwert, mit Statuszeile (#29)",
+        "ru": "Оттаивание при обогреве больше не сообщается ошибочно (#27). ATXM-A в списке моделей, частоты вентилятора по ступеням для ATXM-A и FTXM-A (#28). Коррекция по датчику: настраиваемые срок действия и интервал, работает и при отклонении датчика кондиционера от уставки, со строкой состояния (#29)",
+        "pt": "A descongelação durante o aquecimento já não é comunicada por engano (#27). ATXM-A na lista de modelos, rotações do ventilador por nível para ATXM-A e FTXM-A (#28). Correção do sensor: validade e intervalo ajustáveis, funciona também quando a unidade mede fora do seu valor nominal, com linha de estado (#29)",
+        "nl": "Ontdooien wordt tijdens het verwarmen niet meer ten onrechte gemeld (#27). ATXM-A in de modellenlijst, ventilatortoerentallen per stand voor ATXM-A en FTXM-A (#28). Sensorcorrectie: geldigheid en interval instelbaar, werkt ook als de airco naast haar setpoint meet, met statusregel (#29)",
+        "fr": "Le dégivrage en chauffage n’est plus signalé par erreur (#27). ATXM-A dans la liste des modèles, vitesses du ventilateur par niveau pour ATXM-A et FTXM-A (#28). Correction par capteur : validité et intervalle réglables, fonctionne aussi lorsque l’unité mesure à côté de sa consigne, avec ligne d’état (#29)",
+        "it": "Lo sbrinamento in riscaldamento non viene più segnalato per errore (#27). ATXM-A nell’elenco dei modelli, velocità del ventilatore per livello per ATXM-A e FTXM-A (#28). Correzione del sensore: validità e intervallo regolabili, funziona anche se l’unità misura lontano dal proprio setpoint, con riga di stato (#29)",
+        "es": "El desescarche en calefacción ya no se comunica por error (#27). ATXM-A en la lista de modelos, velocidades del ventilador por nivel para ATXM-A y FTXM-A (#28). Corrección del sensor: validez e intervalo ajustables, funciona también cuando el equipo mide fuera de su consigna, con línea de estado (#29)",
+        "pl": "Odszranianie podczas ogrzewania nie jest już zgłaszane błędnie (#27). ATXM-A na liście modeli, prędkości wentylatora na stopień dla ATXM-A i FTXM-A (#28). Korekta czujnika: regulowana ważność i odstęp, działa także, gdy klimatyzator mierzy obok swojej nastawy, z wierszem stanu (#29)",
+        "uk": "Розморожування під час обігріву більше не повідомляється помилково (#27). ATXM-A у списку моделей, частоти вентилятора за ступенями для ATXM-A та FTXM-A (#28). Корекція за датчиком: регульовані термін дії та інтервал, працює і тоді, коли кондиціонер вимірює поза своєю уставкою, з рядком стану (#29)",
+        "zh-cn": "制热时不再误报除霜（#27）。型号列表新增 ATXM-A，并为 ATXM-A 和 FTXM-A 提供各档风扇转速（#28）。传感器校正：有效期和间隔可调，设备测量值长期偏离自身设定值时也能工作，并带状态行（#29）"
+      },
       "1.3.1": {
         "en": "Compressor speed with newer module firmware (#26): the module reports “compfreq” (Hz or rpm) instead of “comp”. The adapter detects the unit and continues “status.comp” with it, so learning the fan speeds, estimated defrost cycles and the multi split assignment work again. Modules that only report “comp” behave as before",
         "de": "Verdichterdrehzahl bei neuerer Modul-Firmware (#26): Das Modul meldet „compfreq“ (Hz oder 1/min) statt „comp“. Der Adapter erkennt die Einheit und führt „status.comp“ damit weiter; das Lernen der Lüfterdrehzahlen, geschätzte Abtauphasen und die Multisplit-Zuordnung funktionieren damit wieder. Module, die nur „comp“ melden, verhalten sich wie bisher",
@@ -152,32 +165,6 @@
         "pl": "Bezpieczeństwo: hasło modułu w oknie powiązania jest oznaczone jako chronione i szyfrowane (kontrola repozytorium W5057/W5058). Wartość nigdy nie była zapisywana, w istniejących instalacjach nic się nie zmienia. Konserwacja: aktualności, dependabot.",
         "uk": "Безпека: пароль модуля в діалозі прив’язки позначено як захищений і зашифрований (перевірка репозиторію W5057/W5058). Значення ніколи не зберігалося, для наявних встановлень нічого не змінюється. Обслуговування: новини, dependabot.",
         "zh-cn": "安全：绑定对话框中的模块密码已标记为受保护并加密（仓库检查 W5057/W5058）。该值从未被保存，现有安装不受影响。维护：新闻、dependabot。"
-      },
-      "1.2.3": {
-        "en": "Multi split (#14): the outdoor unit gets values for yesterday and last month, today's COP no longer keeps yesterday's value. Repeated module errors are summarised in the log (#15). Energy meters count on across the 16-bit wrap. Daikin power limit hints clarified.",
-        "de": "Multisplit (#14): Das Außengerät hat Werte für gestern und den Vormonat, der COP von heute behält nicht mehr den Wert des Vortags. Wiederholte Modulfehler werden im Log zusammengefasst (#15). Energiezähler zählen über den 16-Bit-Überlauf weiter. Hinweise zur Daikin-Leistungsgrenze präzisiert.",
-        "ru": "Мультисплит (#14): у наружного блока есть значения за вчера и прошлый месяц, COP за сегодня больше не сохраняет вчерашнее значение. Повторяющиеся ошибки модуля объединяются в журнале (#15). Счётчики энергии продолжают счёт после переполнения 16 бит. Уточнены подсказки по ограничению мощности Daikin.",
-        "pt": "Multi split (#14): a unidade exterior tem valores de ontem e do mês passado, o COP de hoje já não mantém o valor de ontem. Erros repetidos do módulo são resumidos no registo (#15). Os contadores de energia continuam após o transbordo de 16 bits. Indicações sobre o limite de potência Daikin clarificadas.",
-        "nl": "Multisplit (#14): de buitenunit heeft waarden voor gisteren en vorige maand, de COP van vandaag houdt de waarde van gisteren niet meer vast. Herhaalde modulefouten worden in het log samengevat (#15). Energiemeters tellen door na de 16-bit-overloop. Aanwijzingen voor de Daikin-vermogensgrens verduidelijkt.",
-        "fr": "Multi split (#14) : l’unité extérieure a des valeurs pour hier et le mois dernier, le COP du jour ne garde plus la valeur de la veille. Les erreurs répétées d’un module sont résumées dans le journal (#15). Les compteurs d’énergie continuent après le débordement 16 bits. Indications sur la limite de puissance Daikin précisées.",
-        "it": "Multi split (#14): l’unità esterna ha valori per ieri e il mese scorso, il COP di oggi non mantiene più il valore di ieri. Gli errori ripetuti di un modulo sono riassunti nel log (#15). I contatori di energia proseguono oltre l’overflow a 16 bit. Indicazioni sul limite di potenza Daikin precisate.",
-        "es": "Multi split (#14): la unidad exterior tiene valores de ayer y del mes pasado, el COP de hoy ya no conserva el valor de ayer. Los errores repetidos de un módulo se resumen en el registro (#15). Los contadores de energía siguen contando tras el desbordamiento de 16 bits. Indicaciones sobre el límite de potencia Daikin precisadas.",
-        "pl": "Multi split (#14): jednostka zewnętrzna ma wartości za wczoraj i poprzedni miesiąc, dzisiejszy COP nie zachowuje już wartości z wczoraj. Powtarzające się błędy modułu są podsumowywane w logu (#15). Liczniki energii liczą dalej po przepełnieniu 16 bitów. Doprecyzowano wskazówki dotyczące limitu mocy Daikin.",
-        "uk": "Мультиспліт (#14): зовнішній блок має значення за вчора та минулий місяць, COP за сьогодні більше не зберігає вчорашнє значення. Повторювані помилки модуля об’єднуються в журналі (#15). Лічильники енергії рахують далі після переповнення 16 біт. Уточнено підказки щодо обмеження потужності Daikin.",
-        "zh-cn": "多联机 #14：室外机新增昨日和上月数值，今日 COP 不再保留前一天的值。模块重复出现的错误会在日志中汇总 #15。能耗计数器在 16 位溢出后继续计数。Daikin 功率上限提示已细化。"
-      },
-      "1.2.2": {
-        "en": "History (InfluxDB, SQL, history): the manual measurement now also finds values that have not changed for a long time (up to 30 days back). Tested with history, InfluxDB 1.8/2.7/3 and SQL (SQLite, MariaDB, PostgreSQL, MS-SQL).",
-        "de": "History (InfluxDB, SQL, history): Die Handmessung findet jetzt auch Werte, die sich lange nicht geändert haben (bis 30 Tage zurück). Getestet mit history, InfluxDB 1, 2 und 3 und SQL (SQLite, MariaDB, PostgreSQL, MS-SQL).",
-        "ru": "История (InfluxDB, SQL, history): ручное измерение теперь находит и значения, которые долго не менялись (до 30 дней назад). Проверено с history, InfluxDB 1, 2 и 3 и SQL (SQLite, MariaDB, PostgreSQL, MS-SQL).",
-        "pt": "Histórico (InfluxDB, SQL, history): a medição manual encontra agora também valores que não mudam há muito tempo (até 30 dias). Testado com history, InfluxDB 1, 2 e 3 e SQL (SQLite, MariaDB, PostgreSQL, MS-SQL).",
-        "nl": "Historie (InfluxDB, SQL, history): de handmatige meting vindt nu ook waarden die lang niet veranderd zijn (tot 30 dagen terug). Getest met history, InfluxDB 1, 2 en 3 en SQL (SQLite, MariaDB, PostgreSQL, MS-SQL).",
-        "fr": "Historique (InfluxDB, SQL, history) : la mesure manuelle trouve désormais aussi les valeurs inchangées depuis longtemps (jusqu'à 30 jours). Testé avec history, InfluxDB 1, 2 et 3 et SQL (SQLite, MariaDB, PostgreSQL, MS-SQL).",
-        "it": "Cronologia (InfluxDB, SQL, history): la misurazione manuale trova ora anche valori invariati da molto tempo (fino a 30 giorni). Testato con history, InfluxDB 1, 2 e 3 e SQL (SQLite, MariaDB, PostgreSQL, MS-SQL).",
-        "es": "Historial (InfluxDB, SQL, history): la medición manual encuentra ahora también valores sin cambios durante mucho tiempo (hasta 30 días). Probado con history, InfluxDB 1, 2 y 3 y SQL (SQLite, MariaDB, PostgreSQL, MS-SQL).",
-        "pl": "Historia (InfluxDB, SQL, history): pomiar ręczny znajduje teraz także wartości, które długo się nie zmieniały (do 30 dni wstecz). Przetestowano z history, InfluxDB 1, 2 i 3 i SQL (SQLite, MariaDB, PostgreSQL, MS-SQL).",
-        "uk": "Історія (InfluxDB, SQL, history): ручне вимірювання тепер знаходить і значення, які довго не змінювалися (до 30 днів назад). Перевірено з history, InfluxDB 1, 2 і 3 і SQL (SQLite, MariaDB, PostgreSQL, MS-SQL).",
-        "zh-cn": "历史记录（InfluxDB、SQL、history）：手动测量现在也能找到长时间未变化的值（最多回溯 30 天）。已在 history、InfluxDB 1.8/2.7/3 和 SQL（SQLite、MariaDB、PostgreSQL、MS-SQL）上测试。"
       }
     },
     "restartAdapters": [

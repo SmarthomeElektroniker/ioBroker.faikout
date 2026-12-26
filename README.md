@@ -319,7 +319,7 @@ guide exists in [English](docs/en/README.md) and [German](docs/de/README.md).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 1.4.0 (2026-12-26)
 - Fixed: while heating, **defrosting** was reported by mistake whenever the compressor started again after a pause
   (`efficiency.defrosting`, `defrost.*`). The estimate now needs a refrigerant temperature at the indoor unit
   (`liquid`) of −10 °C or below; start and duration count back to the moment it fell below 0 °C, and the cycle ends
