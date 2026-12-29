@@ -350,7 +350,7 @@ guide exists in [English](docs/en/README.md) and [German](docs/de/README.md).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 1.5.0 (2026-12-29)
 - New: **modules with a password**. If a module asks for its web password or settings password, the field for it now
   appears right there. The password is stored encrypted, only sent to the module it belongs to, and searching,
   connecting and reading or writing settings then work as on any other module. So far this has only been tested against

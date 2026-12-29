@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "faikout",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "titleLang": {
       "en": "Faikout",
       "de": "Faikout",
@@ -75,6 +75,19 @@
       }
     ],
     "news": {
+      "1.5.0": {
+        "en": "Modules with a password: enter the web or settings password right at the module that was found; it is stored encrypted. Compressor and fan speed: the state keeps its unit (Hz or rpm), values in the other unit are converted – a fan wrongly shown as “750 Hz” jumps once to 12.5 Hz (#26)",
+        "de": "Module mit Passwort: Web- oder Settings-Passwort direkt am gefundenen Modul eingeben, es wird verschlüsselt gespeichert. Verdichter- und Lüfterdrehzahl: Der Datenpunkt behält seine Einheit (Hz oder U/min), Werte in der anderen Einheit werden umgerechnet – ein Lüfter mit fälschlich „750 Hz“ springt einmal auf 12,5 Hz (#26)",
+        "ru": "Модули с паролем: веб-пароль или пароль настроек вводится прямо у найденного модуля и хранится в зашифрованном виде. Частота компрессора и вентилятора: точка данных сохраняет свою единицу (Гц или об/мин), значения в другой единице пересчитываются – вентилятор, ошибочно показанный как «750 Гц», один раз перейдёт на 12,5 Гц (#26)",
+        "pt": "Módulos com palavra-passe: introduza a palavra-passe web ou das definições diretamente no módulo encontrado; é guardada cifrada. Velocidade do compressor e do ventilador: o ponto de dados mantém a sua unidade (Hz ou rpm), os valores na outra unidade são convertidos – um ventilador indicado por engano com «750 Hz» salta uma vez para 12,5 Hz (#26)",
+        "nl": "Modules met een wachtwoord: vul het web- of instellingenwachtwoord direct bij de gevonden module in; het wordt versleuteld opgeslagen. Compressor- en ventilatortoerental: het datapunt behoudt zijn eenheid (Hz of tpm), waarden in de andere eenheid worden omgerekend – een ventilator met ten onrechte “750 Hz” springt één keer naar 12,5 Hz (#26)",
+        "fr": "Modules avec mot de passe : saisissez le mot de passe web ou des réglages directement sur le module trouvé ; il est enregistré chiffré. Vitesse du compresseur et du ventilateur : le point de données garde son unité (Hz ou tr/min), les valeurs dans l’autre unité sont converties – un ventilateur affiché à tort « 750 Hz » passe une fois à 12,5 Hz (#26)",
+        "it": "Moduli con password: inserisci la password web o delle impostazioni direttamente sul modulo trovato; viene salvata cifrata. Velocità del compressore e del ventilatore: il punto dati mantiene la sua unità (Hz o giri/min), i valori nell’altra unità vengono convertiti – un ventilatore indicato per errore con «750 Hz» passa una volta a 12,5 Hz (#26)",
+        "es": "Módulos con contraseña: introduce la contraseña web o de los ajustes directamente en el módulo encontrado; se guarda cifrada. Velocidad del compresor y del ventilador: el punto de datos conserva su unidad (Hz o rpm), los valores en la otra unidad se convierten – un ventilador mostrado por error con «750 Hz» salta una vez a 12,5 Hz (#26)",
+        "pl": "Moduły z hasłem: hasło WWW lub ustawień wpisuje się bezpośrednio przy znalezionym module, jest zapisywane w postaci zaszyfrowanej. Prędkość sprężarki i wentylatora: punkt danych zachowuje swoją jednostkę (Hz lub obr./min), wartości w drugiej jednostce są przeliczane – wentylator błędnie pokazany jako „750 Hz” przeskoczy raz na 12,5 Hz (#26)",
+        "uk": "Модулі з паролем: вебпароль або пароль налаштувань вводиться прямо біля знайденого модуля й зберігається зашифрованим. Частота компресора та вентилятора: точка даних зберігає свою одиницю (Гц або об/хв), значення в іншій одиниці перераховуються – вентилятор, помилково показаний як «750 Гц», один раз перейде на 12,5 Гц (#26)",
+        "zh-cn": "带密码的模块：可直接在找到的模块处输入网页密码或设置密码，密码会加密保存。压缩机和风扇转速：数据点保持原有单位（Hz 或 rpm），另一单位的数值会自动换算——曾被误显示为“750 Hz”的风扇会一次性变为 12.5 Hz（#26）"
+      },
       "1.4.0": {
         "en": "Defrosting while heating is no longer reported by mistake (#27). ATXM-A in the model list, fan speeds per level for ATXM-A and FTXM-A (#28). Sensor correction: validity and interval adjustable, also works when the unit measures off its setpoint, with status line (#29)",
         "de": "Abtauen wird beim Heizen nicht mehr fälschlich gemeldet (#27). ATXM-A in der Modellliste, Lüfterdrehzahlen je Stufe für ATXM-A und FTXM-A (#28). Sensorkorrektur: Gültigkeit und Abstand einstellbar, greift auch neben dem Anlagen-Sollwert, mit Statuszeile (#29)",
@@ -152,19 +165,6 @@
         "pl": "Strona ustawień uporządkowana na nowo: „Nadwyżka solarna” ma własną kartę (za „Regulacja”) ze wszystkimi źródłami danych w jednym miejscu – wymagane/opcjonalne/zapisywane, bieżąca wartość i do czego służy każde; pola można wypełnić przy wyłączonym trybie. Trzy kroki zamiast czterech (słońce, akumulator, pomieszczenie i harmonogram). „Pomieszczenia i harmonogramy” (wcześniej „Harmonogramy”) pokazuje dla każdego urządzenia cel − rzeczywista → co dostaje urządzenie; czujnik pomieszczenia i ochrona przed mrozem przeniesione tam z karty urządzenia. Same ustawienia się nie zmieniają. Zawiera też wersje 1.2.5 i 1.2.6, które nie zostały opublikowane w npm: nowy tryb „Nadwyżka solarna” (efektywnie wykorzystuje nadwyżkę PV do grzania lub chłodzenia, progi przeciągane na rysunkach, opcjonalnie zapisuje moc falownika); działa bez „ha.enable” dzięki natywnemu statusowi; punkty danych nie są już usuwane automatycznie; krótki powód ograniczenia mocy na karcie urządzenia; łączenie/rozłączanie niestabilnych modułów jest logowane w ograniczony sposób (#15).",
         "uk": "Сторінку налаштувань упорядковано наново: «Сонячний надлишок» має власну вкладку (після «Регулювання») з усіма джерелами даних в одному місці – обов’язково/необов’язково/записується, поточне значення і для чого потрібне кожне; поля можна заповнити й за вимкненого режиму. Три кроки замість чотирьох (сонце, акумулятор, приміщення й розклад). «Приміщення й розклади» (раніше «Розклади») показує для кожної установки ціль − факт → що отримує установка; датчик приміщення й захист від замерзання перенесено туди з картки пристрою. Самі налаштування не змінюються. Також містить версії 1.2.5 і 1.2.6, які не були опубліковані в npm: новий режим «Сонячний надлишок» (ефективно використовує надлишок PV для обігріву чи охолодження, пороги перетягуються на малюнках, за бажанням записує потужність інвертора); працює без «ha.enable» через нативний статус; точки даних більше не видаляються автоматично; коротка причина обмеження потужності на картці пристрою; підключення/відключення нестабільних модулів записується в журнал з обмеженням (#15).",
         "zh-cn": "设置页面重新整理：“光伏盈余”拥有独立选项卡（位于“调节”之后），所有数据来源集中一处——必填/可选/会被写入、实时值及各自用途；模式关闭时也可先填写。由四步改为三步（太阳、电池、房间与时间表）。“房间与时间表”（原“计划”）按设备显示目标 − 实际 → 设备得到的值；房间传感器和防冻保护已从设备卡片移至此处。设置本身保持不变。 同时包含未在 npm 上发布的 1.2.5 和 1.2.6：新模式“光伏盈余”（高效利用光伏盈余进行制热或制冷，阈值在图中拖动设置，可选写入逆变器输出功率）；通过原生状态无需“ha.enable”即可工作；不再自动删除数据点；设备卡片上显示功率限制的简短原因；不稳定模块的连接/断开日志已限流（#15）。"
-      },
-      "1.2.4": {
-        "en": "Security: the module password in the binding dialog is marked as protected and encrypted (repository checker W5057/W5058). The value was never stored, nothing changes for existing installations. Maintenance: news, dependabot.",
-        "de": "Sicherheit: Das Modulpasswort im Anbinden-Dialog ist als geschützt und verschlüsselt eingetragen (Repository-Checker W5057/W5058). Der Wert wurde nie gespeichert, für bestehende Installationen ändert sich nichts. Pflege: News, Dependabot.",
-        "ru": "Безопасность: пароль модуля в диалоге привязки помечен как защищённый и зашифрованный (проверка репозитория W5057/W5058). Значение никогда не сохранялось, для существующих установок ничего не меняется. Обслуживание: новости, dependabot.",
-        "pt": "Segurança: a palavra-passe do módulo no diálogo de ligação está marcada como protegida e encriptada (verificador do repositório W5057/W5058). O valor nunca foi guardado, nada muda nas instalações existentes. Manutenção: notícias, dependabot.",
-        "nl": "Beveiliging: het modulewachtwoord in het koppeldialoog is als beschermd en versleuteld gemarkeerd (repository-checker W5057/W5058). De waarde werd nooit opgeslagen, voor bestaande installaties verandert er niets. Onderhoud: nieuws, dependabot.",
-        "fr": "Sécurité : le mot de passe du module dans la boîte de liaison est marqué comme protégé et chiffré (vérificateur du dépôt W5057/W5058). La valeur n’a jamais été enregistrée, rien ne change pour les installations existantes. Maintenance : nouvelles, dependabot.",
-        "it": "Sicurezza: la password del modulo nella finestra di collegamento è contrassegnata come protetta e cifrata (controllo del repository W5057/W5058). Il valore non è mai stato salvato, per le installazioni esistenti non cambia nulla. Manutenzione: novità, dependabot.",
-        "es": "Seguridad: la contraseña del módulo en el diálogo de vinculación está marcada como protegida y cifrada (comprobador del repositorio W5057/W5058). El valor nunca se guardó, no cambia nada en las instalaciones existentes. Mantenimiento: novedades, dependabot.",
-        "pl": "Bezpieczeństwo: hasło modułu w oknie powiązania jest oznaczone jako chronione i szyfrowane (kontrola repozytorium W5057/W5058). Wartość nigdy nie była zapisywana, w istniejących instalacjach nic się nie zmienia. Konserwacja: aktualności, dependabot.",
-        "uk": "Безпека: пароль модуля в діалозі прив’язки позначено як захищений і зашифрований (перевірка репозиторію W5057/W5058). Значення ніколи не зберігалося, для наявних встановлень нічого не змінюється. Обслуговування: новини, dependabot.",
-        "zh-cn": "安全：绑定对话框中的模块密码已标记为受保护并加密（仓库检查 W5057/W5058）。该值从未被保存，现有安装不受影响。维护：新闻、dependabot。"
       }
     },
     "restartAdapters": [

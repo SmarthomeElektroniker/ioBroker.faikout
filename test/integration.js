@@ -23,6 +23,38 @@ tests.integration(path.join(__dirname, '..'), {
     controllerVersion: process.env.IOB_CONTROLLER || undefined,
 
     defineAdditionalTests({ suite }) {
+        // 1.5.0: the module passwords are one encrypted text in the instance object (encryptedNative).
+        suite('Modules with a password (1.5.0)', getHarness => {
+            it('stores the password encrypted, decrypts it and signs in to the module', async function () {
+                this.timeout(60000);
+                const { Schutzmodul } = require('./sim/schutzmodul');
+                const harness = getHarness();
+                const modul = await new Schutzmodul({ password: 'Geheim-Ä;1', mqtthost: '192.0.2.9' }).starten();
+                try {
+                    const liste = [{ id: 'A1B2C3D4E5F6', name: 'Buero', web: '', einst: 'Geheim-Ä;1' }];
+                    await harness.changeAdapterConfig('faikout', {
+                        native: { port: await freePort(), modulPasswoerter: JSON.stringify(liste) },
+                    });
+                    const obj = await harness.objects.getObjectAsync('system.adapter.faikout.0');
+                    if (!obj.native.modulPasswoerter || /Geheim|A1B2C3/.test(JSON.stringify(obj))) {
+                        throw new Error('password list is not stored encrypted');
+                    }
+                    await harness.startAdapterAndWait();
+                    await new Promise(r => setTimeout(r, 2000));
+                    const answer = await new Promise(r =>
+                        harness.sendTo('faikout.0', 'adressePruefen', { ziel: modul.adresse }, r),
+                    );
+                    const row = answer.native._found[0];
+                    if (row.schutz || row.name !== 'Buero' || /Geheim/.test(JSON.stringify(answer))) {
+                        throw new Error(`module not opened: ${JSON.stringify(answer)}`);
+                    }
+                } finally {
+                    await harness.stopAdapter();
+                    await modul.stoppen();
+                }
+            });
+        });
+
         // 0.0.17: comp/fanfreq are sent in Hz by default and in rpm only with ha.comprpm/ha.fanrpm.
         // The adapter takes the unit from the module's HA discovery; a fractional fan value is Hz.
         suite('Units of compressor and fan speed (0.0.17)', getHarness => {
@@ -82,7 +114,11 @@ tests.integration(path.join(__dirname, '..'), {
                     throw new Error(`fanfreq not converted: ${value && value.val} ${fan2.common.unit}`);
                 }
                 const { einheiten, quelleinheiten } = device.native;
-                if (einheiten?.fanfreq !== 'Hz' || quelleinheiten?.fanfreq !== 'rpm' || quelleinheiten?.comp !== 'rpm') {
+                if (
+                    einheiten?.fanfreq !== 'Hz' ||
+                    quelleinheiten?.fanfreq !== 'rpm' ||
+                    quelleinheiten?.comp !== 'rpm'
+                ) {
                     throw new Error(`units not remembered: ${JSON.stringify(device.native)}`);
                 }
             });
@@ -122,7 +158,12 @@ tests.integration(path.join(__dirname, '..'), {
                     throw new Error(`info.failedSet not described: ${JSON.stringify(obj && obj.common)}`);
                 }
                 const content = state && JSON.parse(state.val);
-                if (!content || !content.settings || content.settings.demand !== 90 || isNaN(Date.parse(content.time))) {
+                if (
+                    !content ||
+                    !content.settings ||
+                    content.settings.demand !== 90 ||
+                    isNaN(Date.parse(content.time))
+                ) {
                     throw new Error(`info.failedSet wrong: ${JSON.stringify(state)}`);
                 }
                 if (!demand || demand.val !== 100) {
