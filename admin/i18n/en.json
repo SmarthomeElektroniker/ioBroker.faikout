@@ -88,8 +88,6 @@
   "labelBindIp": "Module (from the search)",
   "helpBindIp": "Connected modules and hits of the search. Empty? Search first or check an address.",
   "textBindAdresseFehlt": "“Check” stays grey until the “Address for modules” at the top of this tab is filled in – without it the module would not know where to connect.",
-  "labelBindPass": "Settings password of the module (if set)",
-  "helpBindPass": "Used only for this one action – never saved",
   "btnBindCheck": "Check",
   "labelBindPreview": "Preview",
   "labelBindOtherOk": "Replace other broker",

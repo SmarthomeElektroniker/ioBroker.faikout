@@ -13,6 +13,7 @@ import { RaumkorrekturAnsicht } from './Raumkorrektur';
 import { EffizienzAnsicht, zeileSetzen, type Stand } from './Effizienz';
 import effizienzKern from '../../lib/effizienz/index.js';
 import { UeberschussAnsicht, type Teil } from './Ueberschuss';
+import { ModulpasswortAnsicht, eintragen, geschuetzte, listeLesen, type AnsichtProps } from './Modulpasswort';
 import de from './i18n/de.json';
 
 /** Rechenwege, wie sie der Adapter liefert (lib/regel/bedarf.js, koordinator.js) - [Weg, Richtung des Bildes] */
@@ -338,6 +339,46 @@ export function renderAll(): Record<string, string> {
         ...Object.fromEntries(
             (
                 [
+                    ['pwLeer', { mitListe: true }],
+                    ['pwEins', { module: [{ ip: '192.0.2.5', name: 'Büro', schutz: 'einst' }] }],
+                    [
+                        'pwZwei',
+                        {
+                            module: [
+                                { ip: '192.0.2.5', name: '', schutz: 'web' },
+                                { ip: '192.0.2.6', name: 'Gast', schutz: 'web' },
+                            ],
+                            ergebnisse: { '192.0.2.6': { ok: false, text: 'eigenes Passwort', zweites: true } },
+                            laeuft: ['192.0.2.5'],
+                        },
+                    ],
+                    ['pwFertig', { ergebnisse: { '192.0.2.5': { ok: true, text: 'Das Passwort stimmt.' } } }],
+                    [
+                        'pwListe',
+                        { mitListe: true, gespeichert: [{ id: 'A1B2C3D4E5F6', name: 'Büro', web: 'Geheim', einst: '' }] },
+                    ],
+                ] as [string, Partial<AnsichtProps>][]
+            ).map(([name, mehr]) => [
+                name,
+                mit(
+                    <ModulpasswortAnsicht
+                        module={[]}
+                        gespeichert={[]}
+                        ergebnisse={{}}
+                        laeuft={[]}
+                        mitListe={false}
+                        sprache="de"
+                        dunkel={false}
+                        onPruefen={() => {}}
+                        onEntfernen={() => {}}
+                        {...mehr}
+                    />,
+                ),
+            ]),
+        ),
+        ...Object.fromEntries(
+            (
+                [
                     ['ueKopf', 'kopf', {}],
                     ['ueKopfAus', 'kopf', { regelUeberschussAktiv: false }],
                     ['uePv', 'pv', {}],
@@ -385,3 +426,5 @@ export function renderAll(): Record<string, string> {
         ),
     };
 }
+
+export const modulpasswort = { eintragen, geschuetzte, listeLesen };

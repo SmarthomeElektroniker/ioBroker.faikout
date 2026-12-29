@@ -22,6 +22,7 @@ const { Verbindungsbremse } = require('./lib/verbindungsbremse');
 const { FaikoutDeviceManagement } = require('./lib/devicemanager');
 const discovery = require('./lib/discovery');
 const suche = require('./lib/suche');
+const modulzugang = require('./lib/modulzugang');
 const anbinden = require('./lib/anbinden');
 const { Bedarfsregelung } = require('./lib/regel');
 const regelUmzug = require('./lib/regel/umzug');
@@ -114,6 +115,8 @@ class Faikout extends utils.Adapter {
         this.mqttClients = new Set();
         /** Absenderadresse je MQTT-Client des eigenen Brokers (Client-Name -> IP) */
         this.clientAdressen = new Map();
+        /** Zugang zu passwortgeschuetzten Modulen (gespeicherte und gepruefte Passwoerter). */
+        this.modulzugang = new modulzugang.Modulzugang(this);
 
         /** Laeuft gerade eine Suche (Reiter "Module suchen")? Nur eine zur Zeit. */
         this.sucheLaeuft = false;
@@ -1935,6 +1938,7 @@ class Faikout extends utils.Adapter {
                             geraete: this.geraeteFuerSuche(),
                             sprache,
                             timer: this,
+                            fingerprint: (ip, o) => this.modulzugang.fingerprint(ip, o),
                         });
                         // Im Log nur die Anzahl - keine Adressen von Brokern, keine Formularwerte.
                         this.log.info(
@@ -1942,31 +1946,7 @@ class Faikout extends utils.Adapter {
                                 ? `Module check: ${r.fingerprints.length ? 'faikout module answered' : 'no faikout module'}`
                                 : `Module search: ${r.fingerprints.length} faikout module(s) among ${r.kandidaten} mDNS candidate(s)`,
                         );
-                        if (!ziel) {
-                            this.letzteSuche = r.fingerprints.map(f => ({
-                                ip: f.adresse,
-                                name: f.titel || f.hostname || f.adresse,
-                                status: f.status,
-                            }));
-                        } else {
-                            for (const f of r.fingerprints) {
-                                this.letzteSuche = this.letzteSuche.filter(x => x.ip !== f.adresse);
-                                this.letzteSuche.push({
-                                    ip: f.adresse,
-                                    name: f.titel || f.hostname || f.adresse,
-                                    status: f.status,
-                                });
-                            }
-                        }
-                        // Einzeladressen sammeln sich in der Tabelle (im Docker-Bridge-Netz der normale
-                        // Weg, ein Modul nach dem anderen); eine neue mDNS-Suche beginnt von vorn.
-                        const neu = r.zeilen.map(({ code: _c, ...z }) => z);
-                        if (!ziel) {
-                            this.letzteZeilen = neu;
-                        } else {
-                            const ips = new Set(neu.map(z => z.ip));
-                            this.letzteZeilen = [...(this.letzteZeilen || []).filter(z => !ips.has(z.ip)), ...neu];
-                        }
+                        this.sucheMerken(r, !!ziel);
                         const uhrzeit = new Date().toLocaleTimeString(sprache, {
                             hour: '2-digit',
                             minute: '2-digit',
@@ -1990,6 +1970,8 @@ class Faikout extends utils.Adapter {
                         this.sucheLaeuft = false;
                     }
                 }
+                case 'modulPasswortPruefen':
+                    return antworten(await this.modulPasswortPruefen(msg));
                 case 'anbindenPruefen':
                     return antworten(await this.anbindenPruefen(msg));
                 case 'anbinden':
@@ -2315,10 +2297,63 @@ class Faikout extends utils.Adapter {
     }
 
     /**
-     * "Pruefen": frischer Fingerprint der gewaehlten IP und Vorschau. Schreibt nichts (bei
-     * Passwortschutz meldet ein POST nur mit `password` an - das speichert nichts).
+     * Ergebnis der Suche bzw. "Adresse pruefen" fuer Tabelle und Auswahllisten merken.
      *
-     * @param {Record<string, unknown>} msg Formularwerte (ip, adresse, pass)
+     * @param {{zeilen: object[], fingerprints: object[]}} r Ergebnis von suche.suchen()
+     * @param {boolean} einzeln nur eine Adresse: Einzeladressen sammeln sich in der Tabelle (im
+     *        Docker-Bridge-Netz der normale Weg, ein Modul nach dem anderen); eine neue mDNS-Suche beginnt von vorn
+     */
+    sucheMerken(r, einzeln) {
+        const gefunden = r.fingerprints.map(f => ({
+            ip: f.adresse,
+            name: f.titel || f.hostname || f.adresse,
+            status: f.status,
+        }));
+        const zeilen = r.zeilen.map(({ code: _c, ...z }) => z);
+        const ips = new Set([...gefunden, ...zeilen].map(z => z.ip));
+        const bleibt = liste => (einzeln ? (liste || []).filter(z => !ips.has(z.ip)) : []);
+        this.letzteSuche = [...bleibt(this.letzteSuche), ...gefunden];
+        this.letzteZeilen = [...bleibt(this.letzteZeilen), ...zeilen];
+    }
+
+    /**
+     * Prueft das eingetippte Passwort eines Moduls. Die Antwort nennt nie ein Passwort: Die Seite traegt
+     * das eingetippte selbst in das (verschluesselt gespeicherte) Feld `modulPasswoerter` ein.
+     *
+     * @param {Record<string, unknown>} msg Formularwerte (ip, pass, einst, adresse)
+     * @returns {Promise<object>} {ok, text, schutz, webOk, id, name, felder, zeilen}
+     */
+    async modulPasswortPruefen(msg) {
+        const sprache = await this.sprache();
+        const ip = feldWert(msg.ip);
+        if (!ip) {
+            return { ok: false, text: suche.text(suche.ERGEBNIS_TEXTE.adresseFehlt, sprache) };
+        }
+        const g = await this.modulzugang.pruefen(ip, msg, { timeoutMs: 4000, timer: this });
+        const { fehler: _f, art, ...antwort } = g;
+        this.log.info(`Module password check (${ip}): ${art}`);
+        antwort.text = modulzugang.meldung(g, ip, sprache);
+        if (g.ok) {
+            // Tabelle auffrischen: jetzt ist der wirkliche Status des Moduls lesbar
+            const r = await suche.suchen({
+                ziel: ip,
+                adressen: this.eigeneAdressen(feldWert(msg.adresse)),
+                port: this.brokerZiel().port,
+                geraete: this.geraeteFuerSuche(),
+                sprache,
+                timer: this,
+                fingerprint: (a, o) => this.modulzugang.fingerprint(a, o),
+            });
+            this.sucheMerken(r, true);
+            antwort.zeilen = this.letzteZeilen;
+        }
+        return antwort;
+    }
+
+    /**
+     * "Pruefen": frischer Fingerprint der gewaehlten IP und Vorschau. Schreibt nichts.
+     *
+     * @param {Record<string, unknown>} msg Formularwerte (ip, adresse)
      * @returns {Promise<object>} Antwort fuer den Admin
      */
     async anbindenPruefen(msg) {
@@ -2331,11 +2366,14 @@ class Faikout extends utils.Adapter {
         if (!adresse) {
             return { error: anbinden.t('keineAdresse', sprache) };
         }
-        const gelesen = await anbinden.lesen(ip, feldWert(msg.pass), { timeoutMs: 3000, timer: this });
+        const gelesen = await anbinden.lesen(ip, this.modulzugang, { timeoutMs: 3000, timer: this });
         const fehler = this.anbindenLesefehler(gelesen, ip, sprache);
         if (fehler) {
             this.anbindenPlaene.delete(ip);
-            return { error: fehler, native: { _bindPlan: '', _bindPreview: '', _bindOther: false } };
+            return {
+                error: fehler,
+                native: { _bindPlan: '', _bindPreview: '', _bindOther: false, ...this.schutzFeld(gelesen, ip) },
+            };
         }
         const plan = anbinden.planen(gelesen, {
             ...this.anbindenZiel(adresse),
@@ -2344,18 +2382,26 @@ class Faikout extends utils.Adapter {
         if (plan.schonHier) {
             this.anbindenPlaene.delete(ip);
             const text = anbinden.t('schonHier', sprache, { name: plan.titel });
-            return { result: text, native: { _bindPlan: '', _bindPreview: text, _bindOther: false } };
+            return { result: text, native: { _bindPlan: '', _bindPreview: text, _bindOther: false, _bindSchutz: '' } };
         }
         this.anbindenPlaene.set(ip, plan);
         this.log.info(`Connect: module "${plan.titel}" (${ip}) checked, waiting for confirmation`);
         const text = anbinden.vorschau(plan, sprache);
-        return { native: { _bindPlan: ip, _bindPreview: text, _bindOther: plan.anderer, _bindOtherOk: false } };
+        return {
+            native: {
+                _bindPlan: ip,
+                _bindPreview: text,
+                _bindOther: plan.anderer,
+                _bindOtherOk: false,
+                _bindSchutz: '',
+            },
+        };
     }
 
     /**
      * "Anbinden": frischer Fingerprint, Vergleich mit dem Plan, EIN POST, Erfolgskontrolle.
      *
-     * @param {Record<string, unknown>} msg Formularwerte (ip, pass, andererOk)
+     * @param {Record<string, unknown>} msg Formularwerte (ip, andererOk)
      * @returns {Promise<object>} Antwort fuer den Admin
      */
     async anbindenAusfuehren(msg) {
@@ -2369,12 +2415,11 @@ class Faikout extends utils.Adapter {
         if (plan.anderer && !(msg.andererOk === true || msg.andererOk === 'true')) {
             return { error: anbinden.t('andererNichtBestaetigt', sprache) };
         }
-        const passwort = feldWert(msg.pass);
         // Unmittelbar vorher: dieselbe IP frisch lesen und mit dem Plan vergleichen.
-        const gelesen = await anbinden.lesen(ip, passwort, { timeoutMs: 3000, timer: this });
+        const gelesen = await anbinden.lesen(ip, this.modulzugang, { timeoutMs: 3000, timer: this });
         const fehler = this.anbindenLesefehler(gelesen, ip, sprache);
         if (fehler) {
-            return { error: fehler };
+            return { error: fehler, native: this.schutzFeld(gelesen, ip) };
         }
         const frisch = anbinden.planen(gelesen, {
             ...this.anbindenZiel(plan.neu.mqtthost.slice(0, plan.neu.mqtthost.lastIndexOf(':'))),
@@ -2388,7 +2433,7 @@ class Faikout extends utils.Adapter {
         this.anbindenPlaene.delete(ip);
         const benutzer = plan.neu.mqttuser !== undefined;
         const daten = anbinden.koerper({
-            passwort: plan.geschuetzt ? passwort : undefined,
+            passwort: gelesen.zugang.einst,
             mqtthost: plan.neu.mqtthost,
             mqttuser: benutzer ? plan.neu.mqttuser : undefined,
             mqttpass: benutzer ? this.brokerZiel().pass : undefined,
@@ -2399,7 +2444,7 @@ class Faikout extends utils.Adapter {
                 ? `Connect: transferring the MQTT credentials to module "${plan.titel}" (${ip}), module restarts`
                 : `Connect: setting MQTT host of module "${plan.titel}" (${ip}) to this adapter, module restarts`,
         );
-        const r = await anbinden.posten(ip, daten, { timer: this });
+        const r = await anbinden.posten(ip, daten, { timer: this, cookie: gelesen.zugang.cookie });
         if (!r.ok) {
             this.log.warn(`Connect: module "${plan.titel}" (${ip}) rejected the change: ${r.fehler}`);
             return { error: anbinden.t('modulFehler', sprache, { fehler: r.fehler }), native: { _bindPlan: '' } };
@@ -2409,7 +2454,6 @@ class Faikout extends utils.Adapter {
             titel: plan.titel,
             hostname: plan.hostname,
             revkId: plan.revkId,
-            geschuetzt: plan.geschuetzt,
             mqtthost: plan.alt.mqtthost,
             mqttuser: benutzer ? plan.alt.mqttuser : undefined,
         });
@@ -2433,7 +2477,7 @@ class Faikout extends utils.Adapter {
     /**
      * "Zurueckstellen": vorher gelesenen alten mqtthost (ggf. mqttuser) zurueckschreiben.
      *
-     * @param {Record<string, unknown>} msg Formularwerte (ip, pass)
+     * @param {Record<string, unknown>} msg Formularwerte (ip)
      * @returns {Promise<object>} Antwort fuer den Admin
      */
     async zurueckstellen(msg) {
@@ -2443,25 +2487,24 @@ class Faikout extends utils.Adapter {
         if (!weg) {
             return { error: anbinden.t('keinRueckweg', sprache, { ip: ip || '-' }) };
         }
-        const passwort = feldWert(msg.pass);
         // Auch hier: frisch lesen - es muss noch dasselbe Modul sein.
-        const gelesen = await anbinden.lesen(ip, passwort, { timeoutMs: 3000, timer: this });
+        const gelesen = await anbinden.lesen(ip, this.modulzugang, { timeoutMs: 3000, timer: this });
         const fehler = this.anbindenLesefehler(gelesen, ip, sprache);
         if (fehler) {
-            return { error: fehler };
+            return { error: fehler, native: this.schutzFeld(gelesen, ip) };
         }
         if ((weg.revkId && gelesen.fp.revkId !== weg.revkId) || gelesen.fp.hostname !== weg.hostname) {
             return { error: anbinden.t('geaendert', sprache, { was: 'revkId/hostname' }) };
         }
         const benutzer = weg.mqttuser !== undefined;
         const daten = anbinden.koerper({
-            passwort: weg.geschuetzt || gelesen.fp.geschuetzt ? passwort : undefined,
+            passwort: gelesen.zugang.einst,
             mqtthost: weg.mqtthost,
             mqttuser: benutzer ? weg.mqttuser : undefined,
             // das alte Passwort ist nicht rueckholbar - mqttpass bleibt, wie es ist (Warnung unten)
         });
         this.log.info(`Restore: writing the previous MQTT host back to module "${weg.titel}" (${ip}), module restarts`);
-        const r = await anbinden.posten(ip, daten, { timer: this });
+        const r = await anbinden.posten(ip, daten, { timer: this, cookie: gelesen.zugang.cookie });
         if (!r.ok) {
             this.log.warn(`Restore: module "${weg.titel}" (${ip}) rejected the change: ${r.fehler}`);
             return { error: anbinden.t('modulFehler', sprache, { fehler: r.fehler }) };
@@ -2480,25 +2523,24 @@ class Faikout extends utils.Adapter {
     /**
      * Fehlertext, wenn das gelesene Modul nicht angebunden werden kann.
      *
-     * @param {{fp: object, fehler?: string}} gelesen Ergebnis von anbinden.lesen()
+     * @param {{art: string, schutz?: string, webOk?: boolean, fehler?: string}} gelesen Ergebnis von anbinden.lesen()
      * @param {string} ip Adresse
      * @param {string} sprache Sprachkuerzel
      * @returns {string} '' = alles in Ordnung
      */
     anbindenLesefehler(gelesen, ip, sprache) {
-        if (gelesen.fehler) {
-            return anbinden.t('modulFehler', sprache, { fehler: gelesen.fehler });
-        }
-        if (gelesen.fp.art === 'weblogin') {
-            return anbinden.t('weblogin', sprache);
-        }
-        if (!gelesen.fp.faikout) {
-            return anbinden.t('keinModul', sprache, { ip });
-        }
-        if (gelesen.fp.art === 'passwort') {
-            return anbinden.t('passwortNoetig', sprache);
-        }
-        return '';
+        return modulzugang.meldung(gelesen, ip, sprache);
+    }
+
+    /**
+     * Formularwert, der auf der Seite das Passwortfeld fuer dieses Modul einblendet ('' = keines).
+     *
+     * @param {{art: string, schutz?: string, webOk?: boolean, fp: object}} gelesen Ergebnis von anbinden.lesen()
+     * @param {string} ip Adresse
+     * @returns {{_bindSchutz: string}} Formularwert
+     */
+    schutzFeld(gelesen, ip) {
+        return { _bindSchutz: modulzugang.schutzAngabe(gelesen, ip) };
     }
 
     /**

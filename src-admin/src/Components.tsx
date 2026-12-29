@@ -10,5 +10,6 @@ import Raumkorrektur from './Raumkorrektur';
 import Effizienz from './Effizienz';
 import Aussengeraete from './Aussengeraete';
 import Ueberschuss from './Ueberschuss';
+import Modulpasswort from './Modulpasswort';
 
-export default { KennlinieHeizen, KennlinieKuehlen, Stufen, Feuchte, Erklaerung, Zeitplaene, Geraete, Abschnitt, Rechenweg, Raumkorrektur, Effizienz, Aussengeraete, Ueberschuss };
+export default { KennlinieHeizen, KennlinieKuehlen, Stufen, Feuchte, Erklaerung, Zeitplaene, Geraete, Abschnitt, Rechenweg, Raumkorrektur, Effizienz, Aussengeraete, Ueberschuss, Modulpasswort };

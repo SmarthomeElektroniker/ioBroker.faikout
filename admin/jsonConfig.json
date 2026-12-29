@@ -3483,6 +3483,24 @@
                     "lg": 12,
                     "xl": 12
                 },
+                "_pwGefunden": {
+                    "type": "custom",
+                    "url": "custom/customComponents.js",
+                    "name": "ConfigCustomFaikoutSet/Components/Modulpasswort",
+                    "i18n": true,
+                    "guiApi": 2,
+                    "bundlerType": "module",
+                    "custom": {
+                        "quelle": "_found",
+                        "liste": true
+                    },
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
                 "bindHeader": {
                     "type": "header",
                     "size": 4,
@@ -3529,16 +3547,6 @@
                     "lg": 4,
                     "xl": 4
                 },
-                "_bindPass": {
-                    "type": "password",
-                    "label": "labelBindPass",
-                    "help": "helpBindPass",
-                    "xs": 12,
-                    "sm": 12,
-                    "md": 6,
-                    "lg": 4,
-                    "xl": 4
-                },
                 "_bindCheck": {
                     "type": "sendTo",
                     "command": "anbindenPruefen",
@@ -3547,7 +3555,7 @@
                     "useNative": true,
                     "showProcess": true,
                     "timeout": 20000,
-                    "jsonData": "{\"ip\":${JSON.stringify(data._bindIp ?? '')},\"adresse\":${JSON.stringify(data.moduleAddress ?? '')},\"pass\":${JSON.stringify(data._bindPass ?? '')}}",
+                    "jsonData": "{\"ip\":${JSON.stringify(data._bindIp ?? '')},\"adresse\":${JSON.stringify(data.moduleAddress ?? '')}}",
                     "disabled": "!data._bindIp || (data.brokerModus !== 'extern' && !data.moduleAddress)",
                     "xs": 12,
                     "sm": 12,
@@ -3571,6 +3579,24 @@
                         "padding": "8px 12px",
                         "backgroundColor": "rgba(217,138,0,0.12)"
                     }
+                },
+                "_pwAnbinden": {
+                    "type": "custom",
+                    "url": "custom/customComponents.js",
+                    "name": "ConfigCustomFaikoutSet/Components/Modulpasswort",
+                    "i18n": true,
+                    "guiApi": 2,
+                    "bundlerType": "module",
+                    "custom": {
+                        "quelle": "_bindSchutz",
+                        "liste": false
+                    },
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 },
                 "_bindPreview": {
                     "type": "text",
@@ -3606,7 +3632,7 @@
                     "useNative": true,
                     "showProcess": true,
                     "timeout": 120000,
-                    "jsonData": "{\"ip\":${JSON.stringify(data._bindIp ?? '')},\"pass\":${JSON.stringify(data._bindPass ?? '')},\"andererOk\":${!!data._bindOtherOk}}",
+                    "jsonData": "{\"ip\":${JSON.stringify(data._bindIp ?? '')},\"andererOk\":${!!data._bindOtherOk}}",
                     "disabled": "!data._bindPlan || data._bindPlan !== data._bindIp || (data._bindOther && !data._bindOtherOk)",
                     "confirm": {
                         "text": "confirmBindText",
@@ -3630,7 +3656,7 @@
                     "useNative": true,
                     "showProcess": true,
                     "timeout": 30000,
-                    "jsonData": "{\"ip\":${JSON.stringify(data._bindIp ?? '')},\"pass\":${JSON.stringify(data._bindPass ?? '')}}",
+                    "jsonData": "{\"ip\":${JSON.stringify(data._bindIp ?? '')}}",
                     "disabled": "!data._bindIp",
                     "confirm": {
                         "text": "confirmBackText",
@@ -4260,6 +4286,24 @@
                         "backgroundColor": "rgba(217,138,0,0.12)",
                         "whiteSpace": "pre-line"
                     },
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_pwModul": {
+                    "type": "custom",
+                    "url": "custom/customComponents.js",
+                    "name": "ConfigCustomFaikoutSet/Components/Modulpasswort",
+                    "i18n": true,
+                    "guiApi": 2,
+                    "bundlerType": "module",
+                    "custom": {
+                        "quelle": "_modSchutz",
+                        "liste": false
+                    },
+                    "newLine": true,
                     "xs": 12,
                     "sm": 12,
                     "md": 12,

@@ -406,7 +406,8 @@ Quelle.
 
 Im Reiter **Moduleinstellungen**:
 
-1. Modul wählen (oder Adresse eintragen) und **Aus Modul lesen**. Gelesen wird nur per HTTP GET.
+1. Modul wählen (oder Adresse eintragen) und **Aus Modul lesen**. Hat das Modul ein
+   Passwort, erscheint gleich dort das Feld dafür: eingeben, **Passwort prüfen**, dann noch einmal lesen.
 2. Werte im Formular ändern und **Unterschied prüfen** – die Vorschau nennt jede Änderung als
    „alt → neu“.
 3. **In Modul schreiben** und die Rückfrage bestätigen. Der Adapter sendet eine einzige

@@ -110,8 +110,10 @@ The tab **Find modules** in the instance settings helps with step 3:
 - **Check address** reads the settings page of one IP address or host name - useful in Docker
   (bridge network), where mDNS does not reach the modules. There is no range scan.
 - The result lists name / host name, IP, firmware / hardware and the status: connected to this
-  adapter, set to this adapter but not connected, no MQTT broker set, other MQTT broker, settings
-  protected by password, or web login required.
+  adapter, set to this adapter but not connected, no MQTT broker set, other MQTT broker, password
+  required, or wrong password.
+- **Protected modules**: if a module asks for a password, the field for it appears right there (see
+  [Modules with a password](#modules-with-a-password)).
 
 - **Connect a module** sets the MQTT host of ONE module to this adapter: choose the module from
   the search, click **Check** (fresh read of the module, preview of host name, IP, firmware and
@@ -120,12 +122,40 @@ The tab **Find modules** in the instance settings helps with step 3:
   again; if anything changed since the check, nothing is saved. The module gets one POST with
   `mqtthost=<address>:<port>` (plus MQTT user/password if this adapter has a user) and restarts;
   it has to report to this adapter within 90 s. **Restore** writes the MQTT host read before
-  back (an old MQTT password cannot be read back - you get a warning if it was changed). A
-  settings password of the module is used for that one action only and never saved. Nothing else
+  back (an old MQTT password cannot be read back - you get a warning if it was changed). Nothing else
   is changed: no second broker, no firmware update, no OTA settings, and never several modules
   at once.
 
 Values from the modules' settings forms (broker, user, passwords) are neither logged nor saved.
+
+### Modules with a password
+
+The module firmware has two passwords (module page **Settings → Basic → Password restrictions**):
+**Web password** locks all pages, **Settings password** only the settings. The adapter supports both.
+
+1. When a module needs a password, a field appears below the search result (also below "Check" and in
+   the tab **Module settings**). Enter the password and click **Check password**. If a module has two
+   different passwords, a second field asks for the other one; if several modules share one password,
+   you can check it on all of them at once.
+2. Click **Save**. From then on searching, connecting and reading or writing settings work as on a
+   module without a password.
+
+What the adapter does with the passwords:
+
+- They are stored encrypted, belong to one module (its hardware ID) and never appear in the log, in data
+  points or in messages.
+- Before a saved password is sent, the adapter checks that this module answers at the address. It
+  recognises a module with a settings password without signing in. With a **web password** the module shows
+  nothing about itself; the adapter then relies on the module's connection to the broker. If that is not
+  possible either (module not connected yet, or Docker hides the addresses), it asks for the password again
+  instead of sending it to an unknown device.
+- After a wrong password it does not keep trying: the next attempt is made when you enter a password, or at
+  the earliest after ten minutes when you click again.
+- Settings of a module with a settings password are written directly to the module, not via MQTT – otherwise
+  every client of the broker could read the password.
+- **The modules only speak unencrypted HTTP.** Anyone who can listen in on your home network can read the
+  password when it is sent. Use a password for them that you do not use anywhere else.
+- A web password must not contain a semicolon: the module cuts it off there, in the browser too.
 
 ### Running ioBroker in Docker
 
@@ -286,9 +316,10 @@ them in the Daikin app**, otherwise their value takes part. Details: [docs/en](d
 
 ### Changing settings in the module
 
-The tab **Module settings** reads a fixed list of settings from the module (HTTP GET only), shows
+The tab **Module settings** reads a fixed list of settings from the module over HTTP, shows
 the difference to the form and writes after a confirmation: one MQTT message
-`setting/<module name>` with only the changed values, then it reads back and reports the result
+`setting/<module name>` with only the changed values (modules with a settings password: directly to the module, see
+[Modules with a password](#modules-with-a-password)), then it reads back and reports the result
 per setting. Before every write the state that was read is kept (the last five per module) and
 can be loaded into the form again. Settings a module does not offer (this depends on firmware and
 unit) are named and never written. Firmware/OTA, broker, Wi-Fi, passwords and the host name can
@@ -319,6 +350,12 @@ guide exists in [English](docs/en/README.md) and [German](docs/de/README.md).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- New: **modules with a password**. If a module asks for its web password or settings password, the field for it now
+  appears right there. The password is stored encrypted, only sent to the module it belongs to, and searching,
+  connecting and reading or writing settings then work as on any other module. So far this has only been tested against
+  a replica of the module that follows the firmware source code, not on a real protected module – feedback is welcome.
+
 ### 1.4.0 (2026-12-26)
 - Fixed: while heating, **defrosting** was reported by mistake whenever the compressor started again after a pause
   (`efficiency.defrosting`, `defrost.*`). The estimate now needs a refrigerant temperature at the indoor unit

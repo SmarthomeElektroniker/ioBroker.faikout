@@ -182,7 +182,7 @@
     "externTls": false,
     "externUser": "",
     "externPass": "",
-    "_bindPass": "",
+    "modulPasswoerter": "",
     "externClientId": "",
     "externClientIdStandard": "",
     "externPraefix": "",
@@ -306,12 +306,12 @@
   "encryptedNative": [
     "pass",
     "externPass",
-    "_bindPass"
+    "modulPasswoerter"
   ],
   "protectedNative": [
     "pass",
     "externPass",
-    "_bindPass"
+    "modulPasswoerter"
   ],
   "objects": [],
   "instanceObjects": [

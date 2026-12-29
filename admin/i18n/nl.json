@@ -88,8 +88,6 @@
   "labelBindIp": "Module (uit de zoekopdracht)",
   "helpBindIp": "Verbonden modules en zoekresultaten. Leeg? Zoek eerst of controleer een adres.",
   "textBindAdresseFehlt": "“Controleren” blijft grijs tot bovenaan dit tabblad het “Adres voor modules” is ingevuld – zonder dat weet de module niet waarmee hij moet verbinden.",
-  "labelBindPass": "Instellingenwachtwoord (indien ingesteld)",
-  "helpBindPass": "Alleen voor deze ene actie – wordt nooit opgeslagen",
   "btnBindCheck": "Controleren",
   "labelBindPreview": "Voorvertoning",
   "labelBindOtherOk": "Andere broker vervangen",

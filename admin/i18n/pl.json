@@ -88,8 +88,6 @@
   "labelBindIp": "Moduł (z wyszukiwania)",
   "helpBindIp": "Połączone moduły i wyniki wyszukiwania. Pusto? Najpierw wyszukaj lub sprawdź adres.",
   "textBindAdresseFehlt": "„Sprawdź” pozostaje szary, dopóki u góry tej karty nie zostanie wpisany „Adres dla modułów” – bez niego moduł nie wiedziałby, z czym ma się połączyć.",
-  "labelBindPass": "Hasło ustawień modułu (jeśli ustawione)",
-  "helpBindPass": "Używane tylko do tej jednej czynności – nigdy nie zapisywane",
   "btnBindCheck": "Sprawdź",
   "labelBindPreview": "Podgląd",
   "labelBindOtherOk": "Zastąp inny broker",

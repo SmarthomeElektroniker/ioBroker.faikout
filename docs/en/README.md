@@ -408,7 +408,8 @@ step, the power limit of the last 24 hours and the sensors in use with their sou
 
 In the tab **Module settings**:
 
-1. Choose the module (or enter its address) and **Read from module**. Reading uses HTTP GET only.
+1. Choose the module (or enter its address) and **Read from module**. If the module has a
+   password, the field for it appears right there: enter it, **Check password**, then read again.
 2. Change values in the form and **Check difference** – the preview names every change as
    "old → new".
 3. **Write to module** and confirm. The adapter sends one single MQTT message with only the

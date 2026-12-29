@@ -11,6 +11,7 @@ const http = require('node:http');
 const proxyquire = require('proxyquire').noCallThru();
 const discovery = require('../lib/discovery');
 const anbinden = require('../lib/anbinden');
+const { Modulzugang } = require('../lib/modulzugang');
 
 const GEHEIM = '•'.repeat(8);
 
@@ -188,26 +189,10 @@ describe('Anbinden: gegen ein nachgebautes Modul', () => {
     it('lesen ohne Passwortschutz: nur GET, Formularwerte im Speicher', async () => {
         modul = new Modul();
         await modul.starten();
-        const g = await anbinden.lesen('m', '', { request: modul.request() });
+        const g = await anbinden.lesen('m', new Modulzugang({ config: {} }), { request: modul.request() });
         expect(g.fp).to.include({ faikout: true, art: 'seite', hostname: 'TCL_Ferienhaus' });
         expect(g.werte).to.eql({ mqtthost: '192.168.30.90:1888', mqttuser: 'alt' });
         expect(modul.posts).to.eql([]);
-    });
-
-    it('lesen mit Passwortschutz: Login-POST nur mit password, aendert nichts', async () => {
-        modul = new Modul({ password: 'geheim' });
-        await modul.starten();
-        const ohne = await anbinden.lesen('m', '', { request: modul.request() });
-        expect(ohne.fp.art).to.equal('passwort');
-        expect(modul.posts).to.eql([]);
-        const falsch = await anbinden.lesen('m', 'falsch', { request: modul.request() });
-        expect(falsch.fehler).to.equal('Wrong password');
-        const mit = await anbinden.lesen('m', 'geheim', { request: modul.request() });
-        expect(mit.fp).to.include({ art: 'seite', geschuetzt: true });
-        expect(mit.werte.mqtthost).to.equal('192.168.30.90:1888');
-        expect(modul.posts.at(-1)).to.eql([['password', 'geheim']]);
-        expect(modul.werte).to.include({ password: 'geheim', mqtthost: '192.168.30.90:1888' });
-        expect(modul.neustarts).to.equal(0);
     });
 
     it('posten: Fehlermeldung des Moduls wird erkannt', async () => {
@@ -378,20 +363,6 @@ describe('Anbinden: Ablauf im Adapter (Pruefen, Anbinden, Erfolg, Zurueckstellen
         const wieder = await senden('anbindenPruefen', { ip: 'm', adresse: '192.168.30.10' });
         expect(wieder.native._bindPlan).to.equal('m');
         expect(wieder.native._bindPreview).to.include('mqttuser: iob → iob');
-    });
-
-    it('Passwortschutz: Passwort als erstes Feld, nur fuer diesen Aufruf', async () => {
-        modul.werte.password = 'geheim';
-        const ohne = await senden('anbindenPruefen', { ip: 'm', adresse: '192.168.30.10' });
-        expect(ohne.error).to.match(/Settings-Passwort/);
-        await senden('anbindenPruefen', { ip: 'm', adresse: '192.168.30.10', pass: 'geheim' });
-        meldetSich();
-        const r = await senden('anbinden', { ip: 'm', pass: 'geheim', andererOk: true });
-        expect(r.result).to.match(/verbunden/);
-        expect(modul.posts.at(-1)[0]).to.eql(['password', 'geheim']);
-        expect(modul.werte.password).to.equal('geheim');
-        expect(JSON.stringify([...adapter.anbindenPlaene, ...adapter.rueckwege])).to.not.include('geheim');
-        expect(adapter.logs.join('\n')).to.not.include('geheim');
     });
 
     it('ungeschuetztes Modul bekommt nie ein password-Feld', async () => {

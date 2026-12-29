@@ -88,8 +88,6 @@
   "labelBindIp": "Módulo (da pesquisa)",
   "helpBindIp": "Módulos ligados e resultados da pesquisa. Vazio? Procure primeiro ou verifique um endereço.",
   "textBindAdresseFehlt": "«Verificar» fica cinzento até o «Endereço para módulos» estar preenchido no topo deste separador – sem ele o módulo não saberia onde se ligar.",
-  "labelBindPass": "Palavra-passe das definições (se definida)",
-  "helpBindPass": "Usada só para esta ação – nunca é guardada",
   "btnBindCheck": "Verificar",
   "labelBindPreview": "Pré-visualização",
   "labelBindOtherOk": "Substituir outro broker",

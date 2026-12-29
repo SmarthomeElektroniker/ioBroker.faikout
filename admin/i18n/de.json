@@ -88,8 +88,6 @@
   "labelBindIp": "Modul (aus der Suche)",
   "helpBindIp": "Verbundene Module und Treffer der Suche. Leer? Erst suchen oder eine Adresse prüfen.",
   "textBindAdresseFehlt": "„Prüfen“ bleibt grau, bis oben in diesem Reiter die „Adresse für Module“ eingetragen ist – ohne sie wüsste das Modul nicht, wohin es sich verbinden soll.",
-  "labelBindPass": "Settings-Passwort des Moduls (falls gesetzt)",
-  "helpBindPass": "Nur für diesen einen Vorgang – wird nie gespeichert",
   "btnBindCheck": "Prüfen",
   "labelBindPreview": "Vorschau",
   "labelBindOtherOk": "Anderen Broker ersetzen",

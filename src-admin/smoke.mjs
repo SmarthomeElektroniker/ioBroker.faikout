@@ -106,8 +106,9 @@ assert.deepStrictEqual(
         Effizienz: 1,
         Aussengeraete: 1,
         Ueberschuss: 53,
+        Modulpasswort: 3,
     },
-    'Kennlinien je Geraet und in der Vorlage, Temperaturstufen der Vorlage (die je Geraet zeichnet der Reiter Zeitplaene), Feuchte, Erklaerung, Zeitplaene, die Geraeteliste, die sieben aufklappbaren Abschnitte, Rechenweg (Satz bei der Strategie, Zeile bei Vortag), die ziehbare Raumkorrektur, der Reiter Effizienz und die Zuordnung der Aussengeraete (Multisplit), Solarueberschuss (53 Teile: Kopf, Datenquellen, Gruppen, Bilder, Gerade jetzt, Regler, Tage)',
+    'Kennlinien je Geraet und in der Vorlage, Temperaturstufen der Vorlage (die je Geraet zeichnet der Reiter Zeitplaene), Feuchte, Erklaerung, Zeitplaene, die Geraeteliste, die sieben aufklappbaren Abschnitte, Rechenweg (Satz bei der Strategie, Zeile bei Vortag), die ziehbare Raumkorrektur, der Reiter Effizienz und die Zuordnung der Aussengeraete (Multisplit), Solarueberschuss (53 Teile: Kopf, Datenquellen, Gruppen, Bilder, Gerade jetzt, Regler, Tage), Passwoerter geschuetzter Module (Suche, Anbinden, Moduleinstellungen)',
 );
 for (const u of used) {
     const [set, file, comp] = u.name.split('/');
@@ -370,6 +371,26 @@ if (process.argv.includes('--render') || fs.existsSync(path.join(here, 'node_mod
         assert.ok(/Nicht gleichzeitig mit einem anderen Regler/.test(html.ueWarnung), 'Warnung beim Ausgang');
         assert.ok(/Solar surplus/.test(html.ueEnglisch) && /Starts when/.test(html.ueEnglisch), 'englisch');
         ok('Rendern Solarueberschuss: Schema, Bilder mit Marken, Kacheln, Tage, Warnung, gedimmt, englisch');
+        const felder = h => (h.match(/type="password"/g) || []).length;
+        assert.strictEqual(html.pwLeer, '', 'ohne geschuetzte Module und ohne Passwoerter: nichts');
+        assert.ok(felder(html.pwEins) === 1 && /Büro/.test(html.pwEins) && /unverschlüsselt/.test(html.pwEins), 'ein Feld');
+        assert.strictEqual(felder(html.pwZwei), 4, 'gemeinsames Feld, je Modul eines, das zweite Passwort eigens');
+        assert.ok(/Name noch nicht lesbar/.test(html.pwZwei) && /Wird geprüft/.test(html.pwZwei), 'laufende Pruefung');
+        assert.ok(/✓ Das Passwort stimmt. Jetzt oben/.test(html.pwFertig), 'naechster Schritt nach dem Erfolg');
+        assert.ok(/Hinterlegte/.test(html.pwListe) && /Entfernen/.test(html.pwListe), 'Liste mit Entfernen');
+        assert.ok(!/Geheim/.test(html.pwListe), 'das Passwort steht nie im Bild');
+        const { eintragen, geschuetzte, listeLesen } = mod.modulpasswort;
+        const b = { id: 'A1B2C3D4E5F6', name: 'Büro' };
+        const eins = eintragen([], { ...b, felder: ['web', 'einst'] }, { pass: 'x', einst: '' });
+        assert.deepStrictEqual(eins, [{ ...b, web: 'x', einst: 'x' }], 'ein Passwort fuer beides');
+        const zwei = eintragen(eins, { ...b, felder: ['web', 'einst'] }, { pass: '', einst: 'y' });
+        assert.deepStrictEqual(zwei, [{ ...b, web: 'x', einst: 'y' }], 'nur das zweite neu');
+        assert.strictEqual(eintragen(zwei, { ...b, felder: ['einst'] }, { pass: 'z', einst: '' })[0].web, '', 'entfallenes weg');
+        assert.deepStrictEqual(listeLesen('kaputt'), [], 'unlesbarer Wert');
+        assert.strictEqual(geschuetzte([{ ip: 'a', schutz: 'web' }, { ip: 'b' }]).length, 1, 'nur geschuetzte Zeilen');
+        assert.strictEqual(geschuetzte('{"ip":"a","schutz":"einst"}').length, 1, 'JSON-Text');
+        assert.strictEqual(geschuetzte('').length, 0, 'leer');
+        ok('Rendern Modulpasswort: Felder, zweites Passwort, Ergebnis, Liste ohne Passwort, Eintragen');
     } finally {
         await GlobalRegistrator.unregister();
         await server.close();

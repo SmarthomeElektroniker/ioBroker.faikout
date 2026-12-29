@@ -88,8 +88,6 @@
   "labelBindIp": "Módulo (de la búsqueda)",
   "helpBindIp": "Módulos conectados y resultados de la búsqueda. ¿Vacío? Busca primero o comprueba una dirección.",
   "textBindAdresseFehlt": "«Comprobar» queda en gris hasta que arriba en esta pestaña se indique la «Dirección para los módulos»; sin ella el módulo no sabría adónde conectarse.",
-  "labelBindPass": "Contraseña de Settings del módulo (si existe)",
-  "helpBindPass": "Solo se usa para esta acción; nunca se guarda",
   "btnBindCheck": "Comprobar",
   "labelBindPreview": "Vista previa",
   "labelBindOtherOk": "Reemplazar otro broker",

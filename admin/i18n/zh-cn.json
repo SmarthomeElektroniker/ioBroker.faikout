@@ -88,8 +88,6 @@
   "labelBindIp": "模块（来自搜索）",
   "helpBindIp": "已连接的模块和搜索结果。为空？请先搜索或检查一个地址。",
   "textBindAdresseFehlt": "在本选项卡顶部填写“模块使用的地址”之前，“检查”按钮保持灰色——否则模块不知道该连接到哪里。",
-  "labelBindPass": "模块的 Settings 密码（如已设置）",
-  "helpBindPass": "仅用于本次操作，绝不保存",
   "btnBindCheck": "检查",
   "labelBindPreview": "预览",
   "labelBindOtherOk": "替换其他代理",

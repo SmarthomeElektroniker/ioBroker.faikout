@@ -1167,6 +1167,7 @@ describe('Oberflaeche: Texte in allen elf Sprachen', () => {
             regelTotband: 'Raumkorrektur',
             effizienzModelle: 'Effizienz', effizienzPreis: 'Effizienz',
             aussengeraeteAbgelehnt: 'Aussengeraete',
+            modulPasswoerter: 'Modulpasswort',
             // Solarueberschuss: Schalter, Kacheln, Tage und alle Zahlen schreibt die Komponente Ueberschuss
             ...Object.fromEntries(
                 Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'io-package.json'), 'utf8')).native)
@@ -1377,7 +1378,7 @@ describe('MQTT-Broker: eigener oder externer Broker (Oberflaeche)', () => {
                 suchen(v);
             }
         })(require('../admin/jsonConfig.json'));
-        expect(felder).to.include.members(['pass', 'externPass', '_bindPass']);
+        expect(felder).to.include.members(['pass', 'externPass']);
         for (const f of felder) {
             expect(io.encryptedNative, f).to.include(f);
             expect(io.protectedNative, f).to.include(f);

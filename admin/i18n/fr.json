@@ -88,8 +88,6 @@
   "labelBindIp": "Module (issu de la recherche)",
   "helpBindIp": "Modules connectés et résultats de la recherche. Vide ? Lancez d’abord une recherche ou vérifiez une adresse.",
   "textBindAdresseFehlt": "« Vérifier » reste grisé tant que l’« Adresse pour les modules » en haut de cet onglet n’est pas renseignée – sans elle, le module ne saurait pas où se connecter.",
-  "labelBindPass": "Mot de passe des réglages du module (si défini)",
-  "helpBindPass": "Utilisé uniquement pour cette action – jamais enregistré",
   "btnBindCheck": "Vérifier",
   "labelBindPreview": "Aperçu",
   "labelBindOtherOk": "Remplacer l’autre broker",
