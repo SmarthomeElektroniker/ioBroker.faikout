@@ -232,3 +232,37 @@ describe('compfreq: Verbund', () => {
         ]);
     });
 });
+
+describe('ha.enable aus: Drehzahlen aus der nativen Meldung sind immer Hz', () => {
+    let a;
+    const start = einheit => {
+        a = proxyquire('../main', { '@iobroker/adapter-core': { Adapter: Attrappe } })({});
+        a.objekte.set('Buero', { native: { einheiten: { comp: einheit, fanfreq: einheit } } });
+        for (const f of ['comp', 'fanfreq']) {
+            a.objekte.set(`Buero.status.${f}`, { common: { unit: einheit }, native: {} });
+        }
+    };
+    const melde = async (unter, daten) => {
+        a.onMqtt(`state/Buero${unter}`, Buffer.from(JSON.stringify(daten)));
+        await new Promise(r => setTimeout(r, 20));
+    };
+    const wert = f => a.werte.get(`Buero.status.${f}`);
+    const einheit = f => a.objekte.get(`Buero.status.${f}`).common.unit;
+
+    it('Modul stand auf U/min: der Datenpunkt läuft in U/min weiter, statt 44 Hz als 44 rpm zu zeigen', async () => {
+        start('rpm');
+        await melde('', { up: true, uptime: 5 }); // ohne ha.enable: nur Diagnose
+        await melde('/status', { power: true, mode: 'H', comp: 44, fanrpm: 750 });
+        expect(wert('comp')).to.equal(2640);
+        expect(wert('fanfreq')).to.equal(750);
+        expect([einheit('comp'), einheit('fanfreq')]).to.eql(['rpm', 'rpm']);
+    });
+
+    it('Werksstand Hz bleibt Hz', async () => {
+        start('Hz');
+        await melde('', { up: true, uptime: 5 });
+        await melde('/status', { power: true, mode: 'H', comp: 44, fanrpm: 750 });
+        expect(wert('comp')).to.equal(44);
+        expect(wert('fanfreq')).to.equal(12.5);
+    });
+});

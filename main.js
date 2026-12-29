@@ -751,7 +751,7 @@ class Faikout extends utils.Adapter {
                 // ha.enable aus: state/<Name> hat keine Klimawerte. Die native Meldung wird in den
                 // Klartext uebersetzt und wie die Hauptmeldung uebernommen (Temp, Energie, Modus ...).
                 const klar = felder.nativUebersetzen(daten);
-                this.werteUebernehmen(t.geraet, felder.zahlZwillingeErgaenzen(klar))
+                this.werteUebernehmen(t.geraet, felder.zahlZwillingeErgaenzen(klar), true)
                     .then(() => this.regelung && this.regelung.meldung(this.geraetId(t.geraet), t.geraet, klar))
                     .catch(e => this.log.warn(`${t.geraet}: ${e.message}`));
             } else {
@@ -918,8 +918,9 @@ class Faikout extends utils.Adapter {
      *
      * @param {string} geraetName   Name des Moduls, wie es sich meldet
      * @param {object} daten        gemeldete Felder
+     * @param {boolean} [nativ]     aus der nativen Meldung (ha.enable aus): Drehzahlen stehen dort immer in Hz
      */
-    async werteUebernehmen(geraetName, daten) {
+    async werteUebernehmen(geraetName, daten, nativ = false) {
         const id = this.geraetId(geraetName);
         let g = this.geraete.get(id);
         if (!g) {
@@ -969,6 +970,18 @@ class Faikout extends utils.Adapter {
         // Hardware-ID: erkennt ein umbenanntes Modul, bevor die Zaehler verarbeitet werden.
         if (typeof daten.id === 'string' && daten.id && g.modulId !== daten.id) {
             await this.modulIdPruefen(id, g, daten.id);
+        }
+
+        // Die native Meldung kennt nur Hz, auch wenn das Modul vorher 1/min lieferte (ha.comprpm/ha.fanrpm). Der
+        // Datenpunkt laeuft in seiner Einheit weiter - sonst stuenden 44 Hz als "44 rpm" da.
+        if (nativ) {
+            daten = { ...daten };
+            for (const feld of ['comp', 'fanfreq']) {
+                const einheit = await this.einheitFuer(id, feld, felder.FELDER[feld], `${id}.status.${feld}`);
+                if (typeof daten[feld] === 'number' && einheit === 'rpm') {
+                    daten[feld] = Math.round(daten[feld] * 60);
+                }
+            }
         }
 
         // Neuere Firmware meldet die Verdichterdrehzahl als `compfreq` statt `comp` (Issue #26). Liegt dort ein
