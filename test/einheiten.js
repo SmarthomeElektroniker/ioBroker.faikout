@@ -48,10 +48,10 @@ describe('Einheiten von comp und fanfreq', () => {
         expect(felder.haSensorAuswerten('state/Daikin 1OG', sensor('comp', 'rpm'))).to.equal(null);
     });
 
-    it('ein gebrochener Luefterwert ist sicher Hz, ein ganzer sagt nichts', () => {
+    it('ein gebrochener Luefterwert ist sicher Hz, ein kleiner ganzer sagt nichts, 750 ist sicher 1/min', () => {
         expect(felder.einheitAusWert('fanfreq', 12.5)).to.equal('Hz');
         expect(felder.einheitAusWert('fanfreq', 12)).to.equal(null);
-        expect(felder.einheitAusWert('fanfreq', 750)).to.equal(null);
+        expect(felder.einheitAusWert('fanfreq', 750)).to.equal('rpm');
         expect(felder.einheitAusWert('outside', 9.5)).to.equal(null);
     });
 });

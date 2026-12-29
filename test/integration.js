@@ -69,16 +69,20 @@ tests.integration(path.join(__dirname, '..'), {
                     throw new Error(`dma not described: ${JSON.stringify(dma && dma.common)}`);
                 }
 
-                // The module switches to rpm (ha.fanrpm on) and announces it in a new discovery.
+                // The module switches to rpm (ha.fanrpm on) and announces it in a new discovery: the state keeps
+                // its unit, the values are converted (issue #26).
                 await pub('homeassistant/sensor/ABCfanfreq/config', sensor('fanfreq', 'rpm'));
+                await pub('state/Unit AC', { up: true, id: 'ABC', target: 21, fanfreq: 900 });
                 await new Promise(r => setTimeout(r, 1500));
                 const fan2 = await harness.objects.getObjectAsync(`${dev}.status.fanfreq`);
+                const value = await harness.states.getStateAsync(`${dev}.status.fanfreq`);
                 const device = await harness.objects.getObjectAsync(dev);
                 client.end(true);
-                if (fan2.common.unit !== 'rpm') {
-                    throw new Error(`fanfreq unit not updated: ${fan2.common.unit}`);
+                if (fan2.common.unit !== 'Hz' || !value || value.val !== 15) {
+                    throw new Error(`fanfreq not converted: ${value && value.val} ${fan2.common.unit}`);
                 }
-                if (!device.native.einheiten || device.native.einheiten.fanfreq !== 'rpm' || device.native.einheiten.comp !== 'rpm') {
+                const { einheiten, quelleinheiten } = device.native;
+                if (einheiten?.fanfreq !== 'Hz' || quelleinheiten?.fanfreq !== 'rpm' || quelleinheiten?.comp !== 'rpm') {
                     throw new Error(`units not remembered: ${JSON.stringify(device.native)}`);
                 }
             });

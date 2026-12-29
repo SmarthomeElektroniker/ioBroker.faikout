@@ -22,46 +22,20 @@ const ISSUE = [
 ];
 
 describe('compfreq: Umrechnung', () => {
-    it('Werte aus dem Issue: 1/min -> Hz, auch ohne bekannte Einheit', () => {
+    it('Werte aus dem Issue: 1/min -> Hz und zurück, die Einheit beweist der Wert', () => {
         for (const [rpm, hz] of ISSUE) {
-            expect(felder.verdichterHz(rpm, undefined), String(rpm)).to.equal(hz);
-            expect(felder.verdichterHz(rpm, 'rpm'), String(rpm)).to.equal(hz);
+            expect(felder.einheitAusWert('compfreq', rpm)).to.equal('rpm');
+            expect(felder.drehzahlUmrechnen(rpm, 'rpm', 'Hz'), String(rpm)).to.equal(hz);
+            expect(felder.drehzahlUmrechnen(hz, 'Hz', 'rpm')).to.equal(rpm);
+            expect(felder.drehzahlUmrechnen(rpm, 'rpm', 'rpm')).to.equal(rpm);
         }
-        expect(felder.verdichterHz(0, undefined)).to.equal(0);
-        expect(felder.verdichterHz(0, 'rpm')).to.equal(0);
+        expect(felder.drehzahlUmrechnen(0, 'rpm', 'Hz')).to.equal(0);
     });
 
-    it('Werksstand der Firmware ist Hz - der Wert bleibt', () => {
-        expect(felder.verdichterHz(32, 'Hz')).to.equal(32);
-        expect(felder.verdichterHz(32, undefined)).to.equal(32);
-        expect(felder.verdichterHz(120, undefined)).to.equal(120);
-    });
-
-    it('Anlauf mit bekannter Einheit 1/min; eine veraltete Angabe Hz unterliegt dem Wert', () => {
-        expect(felder.verdichterHz(120, 'rpm')).to.equal(2);
-        expect(felder.verdichterHz(720, 'Hz')).to.equal(12);
-    });
-
-    it('keine Zahl zaehlt nicht', () => {
-        for (const w of [undefined, null, '720', '-', '', NaN, Infinity, -60, true, {}]) {
-            expect(felder.verdichterHz(w, 'rpm'), String(w)).to.equal(null);
+    it('keine Zahl beweist nichts', () => {
+        for (const w of [undefined, null, '720', '-', '', NaN, Infinity, -60, 0, true, {}]) {
+            expect(felder.einheitAusWert('compfreq', w), String(w)).to.equal(null);
         }
-    });
-
-    it('Einheit aus der Discovery und aus dem Wert', () => {
-        const text = JSON.stringify({
-            stat_t: 'state/Buero',
-            unit_of_meas: 'rpm',
-            val_tpl: '{{value_json.compfreq}}',
-        });
-        expect(felder.haSensorAuswerten('homeassistant/sensor/ABCcompfreq/config', text)).to.eql({
-            geraet: 'Buero',
-            feld: 'compfreq',
-            einheit: 'rpm',
-        });
-        expect(felder.einheitAusWert('compfreq', 720)).to.equal('rpm');
-        expect(felder.einheitAusWert('compfreq', 32)).to.equal(null);
-        expect(felder.einheitAusWert('comp', 2640)).to.equal(null); // comp wie bisher
     });
 });
 
@@ -114,7 +88,7 @@ describe('compfreq: Adapter', () => {
             expect(a.werte.get('Buero.status.comp')).to.equal(hz);
             expect(a.werte.get('Buero.status.compfreq')).to.equal(rpm);
             expect(anEffizienz.at(-1).comp).to.equal(hz);
-            expect(anVerbund.at(-1)).to.include({ comp: hz, compHz: hz });
+            expect(anVerbund.at(-1).comp).to.equal(hz);
         }
         expect(einheit('comp')).to.equal('Hz');
         expect(einheit('compfreq')).to.equal('rpm');
@@ -143,7 +117,6 @@ describe('compfreq: Adapter', () => {
         await melde({ comp: 0, compfreq: 720 });
         await melde({ comp: 31 });
         expect(a.werte.get('Buero.status.comp')).to.equal(31);
-        expect(anVerbund.at(-1)).to.not.have.property('compHz');
         await melde({ comp: 33, compfreq: '-' });
         expect(a.werte.get('Buero.status.comp')).to.equal(33);
         await melde({ compfreq: null });
@@ -158,17 +131,16 @@ describe('compfreq: Adapter', () => {
         await melde({ compfreq: 2220 });
         expect(a.werte.get('Buero.status.comp')).to.equal(2220);
         expect(einheit('comp')).to.equal('rpm');
-        expect(anVerbund.at(-1).compHz).to.equal(37);
+        expect(anVerbund.at(-1).comp).to.equal(37);
     });
 
-    it('nur comp: dieselben Daten wie bisher, kein compfreq-Datenpunkt', async () => {
-        const d = { up: true, power: true, target: 21, comp: 2640 };
-        await a.werteUebernehmen('Buero', d);
+    it('nur comp auf U/min, ohne Discovery: neuer Datenpunkt steht auf rpm, kein compfreq-Datenpunkt', async () => {
+        await a.werteUebernehmen('Buero', { up: true, power: true, target: 21, comp: 2640 });
         expect(a.werte.get('Buero.status.comp')).to.equal(2640);
-        expect(einheit('comp')).to.equal('Hz');
+        expect(einheit('comp')).to.equal('rpm');
         expect(a.objekte.has('Buero.status.compfreq')).to.equal(false);
-        expect(anVerbund[0]).to.equal(d); // dasselbe Objekt, unveraendert
-        expect(anEffizienz[0]).to.equal(d);
+        expect(anVerbund[0].comp).to.equal(44);
+        expect(anEffizienz[0].comp).to.equal(2640);
     });
 
     it('mit den Werten aus dem Issue lernt die Effizienz die Drehzahl fuer "Leise", mit comp 0 nicht', async () => {
@@ -198,37 +170,19 @@ describe('compfreq: Adapter', () => {
 });
 
 describe('compfreq: Verbund', () => {
-    const gang = m => 20 + (m % 6) * 5;
-    const reihe = (id, f) => {
+    it('gleicher Verdichter, die Module melden in verschiedenen Einheiten und Feldern: erkannt', async () => {
+        const { Adapter } = { Adapter: Attrappe };
+        const a = proxyquire('../main', { '@iobroker/adapter-core': { Adapter } })({});
         const vl = new Map();
-        for (let m = 0; m < 90; m++) {
-            verbund.merken(vl, id, { outside: 5, ...f(gang(m)) }, m * 60000);
+        let m = 0;
+        a.verbund = { melden: (id, d) => verbund.merken(vl, id, d, m * 60000) };
+        for (; m < 90; m++) {
+            const hz = 20 + (m % 6) * 5;
+            await a.werteUebernehmen('neuRpm', { up: true, power: true, outside: 5, compfreq: hz * 60 });
+            await a.werteUebernehmen('altHz', { up: true, power: true, outside: 5, comp: hz });
+            await a.werteUebernehmen('altRpm', { up: true, power: true, outside: 5, comp: hz * 60 });
         }
-        return vl.get(id);
-    };
-    const neuesModul = hz => ({ comp: hz, compHz: hz });
-
-    it('gleicher Verdichter: neu/neu, neu/alt in Hz und neu/alt in 1/min', () => {
-        const neuHz = reihe('a', neuesModul);
-        for (const andere of [neuesModul, hz => ({ comp: hz * 60, compHz: hz }), hz => ({ comp: hz }), hz => ({ comp: hz * 60 })]) {
-            expect(verbund.gleichlauf(neuHz, reihe('b', andere)).sicher).to.equal(true);
-        }
-    });
-
-    it('zwei Module nur mit comp: Vergleich wie bisher ohne Umrechnung', () => {
-        const r = verbund.gleichlauf(reihe('a', hz => ({ comp: hz })), reihe('b', hz => ({ comp: hz * 60 })));
-        expect(r.gleich).to.equal(0);
-    });
-
-    it('eine Teilmeldung ohne Drehzahl behaelt den Hz-Wert, eine Meldung nur mit comp nicht', () => {
-        const vl = new Map();
-        verbund.merken(vl, 'a', { comp: 12, compHz: 12 }, 0);
-        verbund.merken(vl, 'a', { outside: 5 }, 60000);
-        verbund.merken(vl, 'a', { comp: 30 }, 120000);
-        expect(vl.get('a')).to.eql([
-            { t: 0, comp: 12, outside: null, compHz: 12 },
-            { t: 1, comp: 12, outside: 5, compHz: 12 },
-            { t: 2, comp: 30, outside: 5 },
-        ]);
+        expect(verbund.gleichlauf(vl.get('neuRpm'), vl.get('altHz')).sicher).to.equal(true);
+        expect(verbund.gleichlauf(vl.get('altHz'), vl.get('altRpm')).sicher).to.equal(true);
     });
 });

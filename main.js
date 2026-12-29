@@ -82,6 +82,14 @@ class Faikout extends utils.Adapter {
          * `geraete`, weil die Discovery vor der ersten Statusmeldung eintreffen kann.
          */
         this.einheiten = new Map();
+        /** Einheit, in der das Modul MELDET (Discovery bzw. am Wert bewiesen); umgerechnet wird beim Uebernehmen. */
+        this.quelleinheiten = new Map();
+        /** Datenpunkte im Stillstand ohne Beleg angelegt: Ihre Einheit legt die erste Discovery fest. */
+        this.vorlaeufigeEinheit = new Set();
+        /** Felder, fuer die mangels Beleg der Werksstand angenommen wurde (Hinweis nur einmal) */
+        this.einheitAngenommen = new Set();
+        /** Felder, deren Werte umgerechnet werden (Hinweis je Einheit nur einmal) */
+        this.umrechnungGemeldet = new Set();
         /**
          * Sollwertbereich aus der HA-Discovery fuer Geraete, die es noch nicht gibt: Das Modul sendet die
          * Discovery gleich nach dem Anmelden, die erste Statusmeldung erst danach (klimaConfig()).
@@ -666,13 +674,9 @@ class Faikout extends utils.Adapter {
         // ha.comprpm/ha.fanrpm) - der Statuswert selbst traegt keine Einheit.
         const sensor = felder.haSensorAuswerten(topic, text);
         if (sensor) {
-            this.einheitSetzen(
-                this.geraetId(sensor.geraet),
-                sensor.geraet,
-                sensor.feld,
-                sensor.einheit,
-                'discovery',
-            ).catch(e => this.log.debug(`HA config: ${e.message}`));
+            this.quelleSetzen(this.geraetId(sensor.geraet), sensor.geraet, sensor.feld, sensor.einheit).catch(e =>
+                this.log.debug(`HA config: ${e.message}`),
+            );
             return;
         }
 
@@ -754,7 +758,7 @@ class Faikout extends utils.Adapter {
                 // ha.enable aus: state/<Name> hat keine Klimawerte. Die native Meldung wird in den
                 // Klartext uebersetzt und wie die Hauptmeldung uebernommen (Temp, Energie, Modus ...).
                 const klar = felder.nativUebersetzen(daten);
-                this.werteUebernehmen(t.geraet, felder.zahlZwillingeErgaenzen(klar))
+                this.werteUebernehmen(t.geraet, felder.zahlZwillingeErgaenzen(klar), true)
                     .then(() => this.regelung && this.regelung.meldung(this.geraetId(t.geraet), t.geraet, klar))
                     .catch(e => this.log.warn(`${t.geraet}: ${e.message}`));
             } else {
@@ -862,58 +866,110 @@ class Faikout extends utils.Adapter {
     }
 
     /**
-     * Uebernimmt die Einheit eines Feldes mit wechselnder Einheit (comp/fanfreq) und zieht ein
-     * vorhandenes Objekt nach. Die Einheit wird am Geraeteobjekt gemerkt, damit sie nach einem
-     * Neustart schon beim Anlegen stimmt.
+     * In welcher Einheit MELDET das Modul dieses Feld (Discovery oder am Wert bewiesen)? Wird am Geraeteobjekt
+     * gemerkt (native.quelleinheiten), damit die erste Meldung nach einem Neustart schon stimmt. Der Datenpunkt
+     * behaelt seine eigene Einheit (this.einheiten) - umgerechnet wird in drehzahlenUmrechnen(). Einzige Ausnahme:
+     * Stand das Geraet seit dem Anlegen des Datenpunkts still, ist dessen Einheit nur vorlaeufig.
      *
      * @param {string} id          Objekt-ID des Geraets
      * @param {string} geraetName  Name des Moduls
-     * @param {string} feld        Feldname (comp oder fanfreq)
+     * @param {string} feld        comp, compfreq oder fanfreq
      * @param {string} einheit     'Hz' oder 'rpm'
-     * @param {string} quelle      Herkunft fuer das Log
      */
-    async einheitSetzen(id, geraetName, feld, einheit, quelle) {
-        const bekannt = this.einheiten.get(id) || {};
-        if (bekannt[feld] === einheit) {
+    async quelleSetzen(id, geraetName, feld, einheit) {
+        const quelle = this.quelleinheiten.get(id) || {};
+        this.quelleinheiten.set(id, quelle);
+        if (quelle[feld] === einheit) {
             return;
         }
-        bekannt[feld] = einheit;
-        this.einheiten.set(id, bekannt);
-
-        if (await this.getObjectAsync(id)) {
-            await this.extendObject(id, { native: { einheiten: { [feld]: einheit } } });
+        quelle[feld] = einheit;
+        const einheiten = this.einheiten.get(id);
+        const vorlaeufig = this.vorlaeufigeEinheit.has(`${id}.${feld}`);
+        if (vorlaeufig && einheiten) {
+            einheiten[feld] = einheit;
         }
-        const def = felder.FELDER[feld];
-        const stateId = `${id}.${def.kanal}.${felder.objektId(feld)}`;
-        const obj = await this.getObjectAsync(stateId);
-        if (obj && obj.common && obj.common.unit !== einheit) {
-            await this.extendObject(stateId, { common: { unit: einheit } });
-            this.log.info(`${geraetName}: unit of "${feld}" set to ${einheit} (from ${quelle}).`);
+        if (await this.getObjectAsync(id)) {
+            await this.extendObject(id, {
+                native: { quelleinheiten: { [feld]: einheit }, ...(einheiten ? { einheiten: { ...einheiten } } : {}) },
+            });
+        }
+        if (vorlaeufig && einheiten) {
+            await this.extendObject(`${id}.${felder.FELDER[feld].kanal}.${feld}`, { common: { unit: einheit } });
         }
     }
 
     /**
-     * Einheit eines Feldes fuer dieses Geraet: aus der Discovery bzw. gemerkt; fehlt beides, die
-     * Einheit eines schon vorhandenen Objekts (sie stammt aus einem frueheren Lauf und wird nicht
-     * blind auf den Werksstand zurueckgesetzt), sonst der Werksstand aus der Feldkunde.
+     * Drehzahlen einer Meldung in die Einheit ihrer Datenpunkte bringen (Issue #26).
      *
-     * @param {string} id       Objekt-ID des Geraets
-     * @param {string} feld     Feldname
-     * @param {object} def      Feldbeschreibung
-     * @param {string} stateId  Objekt-ID des Datenpunkts
-     * @returns {Promise<string|undefined>} Einheit
+     * Regel: Der Datenpunkt behaelt seine Einheit, damit Verlauf und Skripte keinen Sprung bekommen. In welcher
+     * Einheit die MELDUNG steht, sagt - in dieser Reihenfolge - die native Meldung (immer Hz), der Wert selbst (wenn
+     * er in der anderen Einheit unmoeglich ist: dann ist die gemerkte Angabe veraltet) oder die Discovery. Fehlt
+     * jeder Beleg, gilt der Werksstand Hz, einmal im Log vermerkt.
+     *
+     * Neuere Firmware meldet den Verdichter als `compfreq` statt `comp`. Liegt dort ein brauchbarer Wert, hat er
+     * Vorrang - `comp` kann daneben auf 0 stehen bleiben.
+     *
+     * @param {string} id          Objekt-ID des Geraets
+     * @param {string} geraetName  Name des Moduls
+     * @param {object} daten       gemeldete Felder
+     * @param {boolean} nativ      aus der nativen Meldung
+     * @returns {Promise<{daten: object, compHz: number|undefined}>} Felder in der Einheit der Datenpunkte (Kopie,
+     *   wenn sich etwas aendert) und die Verdichterdrehzahl in Hz
      */
-    async einheitFuer(id, feld, def, stateId) {
-        if (!def.einheiten) {
-            return def.unit;
+    async drehzahlenUmrechnen(id, geraetName, daten, nativ) {
+        const einheiten = this.einheiten.get(id) || {};
+        this.einheiten.set(id, einheiten);
+        const werksstand = f => felder.FELDER[f].unit;
+        const neu = {};
+        let compHz;
+        for (const feld of felder.DREHZAHLEN) {
+            const wert = daten[feld];
+            if (typeof wert !== 'number' || !Number.isFinite(wert) || wert < 0) {
+                continue;
+            }
+            const bewiesen = nativ ? null : felder.einheitAusWert(feld, wert);
+            if (bewiesen) {
+                await this.quelleSetzen(id, geraetName, feld, bewiesen);
+            }
+            const gemerkt = (this.quelleinheiten.get(id) || {})[feld];
+            const belegt = nativ ? 'Hz' : gemerkt;
+            const quelle = belegt || werksstand(feld);
+            const merker = `${id}.${feld}`;
+            if (!belegt && wert > 0 && !this.einheitAngenommen.has(merker)) {
+                this.einheitAngenommen.add(merker);
+                this.log.info(
+                    `${geraetName}: the module does not tell the unit of "${feld}" (${wert}) - ${quelle} assumed.`,
+                );
+            }
+            if (!einheiten[feld]) {
+                einheiten[feld] = gemerkt || quelle;
+                if (!belegt && wert === 0) {
+                    this.vorlaeufigeEinheit.add(merker);
+                }
+                await this.extendObject(id, { native: { einheiten: { [feld]: einheiten[feld] } } });
+            }
+            if (wert > 0) {
+                this.vorlaeufigeEinheit.delete(merker);
+            }
+            if (quelle !== einheiten[feld] && !this.umrechnungGemeldet.has(`${merker}.${quelle}`)) {
+                this.umrechnungGemeldet.add(`${merker}.${quelle}`);
+                this.log.info(
+                    `${geraetName}: the module reports "${feld}" in ${quelle} - converted, the state stays in ${einheiten[feld]}.`,
+                );
+            }
+            neu[feld] = felder.drehzahlUmrechnen(wert, quelle, einheiten[feld]);
+            if (feld !== 'fanfreq') {
+                compHz = felder.drehzahlUmrechnen(wert, quelle, 'Hz'); // compfreq kommt nach comp und geht vor
+            }
         }
-        const e = this.einheiten.get(id);
-        if (e && e[feld]) {
-            return e[feld];
+        if (neu.compfreq !== undefined) {
+            if (!einheiten.comp) {
+                einheiten.comp = werksstand('comp');
+                await this.extendObject(id, { native: { einheiten: { comp: einheiten.comp } } });
+            }
+            neu.comp = felder.drehzahlUmrechnen(neu.compfreq, einheiten.compfreq, einheiten.comp);
         }
-        const vorhanden = await this.getObjectAsync(stateId);
-        const alt = vorhanden && vorhanden.common && vorhanden.common.unit;
-        return def.einheiten.includes(alt) ? alt : def.unit;
+        return { daten: Object.keys(neu).length ? { ...daten, ...neu } : daten, compHz };
     }
 
     /**
@@ -921,8 +977,9 @@ class Faikout extends utils.Adapter {
      *
      * @param {string} geraetName   Name des Moduls, wie es sich meldet
      * @param {object} daten        gemeldete Felder
+     * @param {boolean} [nativ]     aus der nativen Meldung (ha.enable aus): Drehzahlen stehen dort immer in Hz
      */
-    async werteUebernehmen(geraetName, daten) {
+    async werteUebernehmen(geraetName, daten, nativ = false) {
         const id = this.geraetId(geraetName);
         let g = this.geraete.get(id);
         if (!g) {
@@ -952,16 +1009,33 @@ class Faikout extends utils.Adapter {
                 rssi: undefined,
                 up: undefined,
             };
-            // Gemerkte Einheiten aus einem frueheren Lauf; was die Discovery in diesem Lauf
-            // schon geliefert hat, hat Vorrang.
+            // Einheit der Datenpunkte: die des vorhandenen Objekts, sonst die gemerkte. Einheit der Meldung: was
+            // die Discovery in diesem Lauf schon geliefert hat, sonst die gemerkte; bis 1.4.0 war beides dasselbe.
             const gemerkt = (alt && alt.native && alt.native.einheiten) || {};
-            this.einheiten.set(id, { ...gemerkt, ...(this.einheiten.get(id) || {}) });
+            const einheiten = { ...gemerkt };
+            for (const feld of felder.DREHZAHLEN) {
+                const def = felder.FELDER[feld];
+                const obj = await this.getObjectAsync(`${id}.${def.kanal}.${feld}`);
+                const unit = obj && obj.common && obj.common.unit;
+                if (def.einheiten.includes(unit)) {
+                    einheiten[feld] = unit;
+                }
+            }
+            this.einheiten.set(id, einheiten);
+            this.quelleinheiten.set(id, {
+                ...((alt && alt.native && alt.native.quelleinheiten) || { ...einheiten, ...gemerkt }),
+                ...(this.quelleinheiten.get(id) || {}),
+            });
             this.geraete.set(id, g);
             this.grenzenVorab.delete(id);
             await this.extendObject(id, {
                 type: 'device',
                 common: { name: geraetName },
-                native: { faikoutName: geraetName, einheiten: this.einheiten.get(id) },
+                native: {
+                    faikoutName: geraetName,
+                    einheiten: { ...einheiten },
+                    quelleinheiten: { ...this.quelleinheiten.get(id) },
+                },
             });
             this.log.info(`Device detected: "${geraetName}" -> ${this.namespace}.${id}`);
             this.verbindungPruefen();
@@ -974,15 +1048,8 @@ class Faikout extends utils.Adapter {
             await this.modulIdPruefen(id, g, daten.id);
         }
 
-        // Neuere Firmware meldet die Verdichterdrehzahl als `compfreq` statt `comp` (Issue #26). Liegt dort ein
-        // brauchbarer Wert, hat er Vorrang - `comp` kann daneben auf 0 stehen bleiben. status.comp laeuft in der
-        // Einheit weiter, die es schon hat (neu: Hz), damit Verlauf und Skripte keinen Sprung bekommen.
-        const verdichterHz = felder.verdichterHz(daten.compfreq, (this.einheiten.get(id) || {}).compfreq);
-        if (verdichterHz !== null) {
-            const einheit = await this.einheitFuer(id, 'comp', felder.FELDER.comp, `${id}.status.comp`);
-            await this.einheitSetzen(id, geraetName, 'comp', einheit, 'compfreq');
-            daten = { ...daten, comp: einheit === 'rpm' ? Math.round(verdichterHz * 60) : verdichterHz };
-        }
+        const drehzahlen = await this.drehzahlenUmrechnen(id, geraetName, daten, nativ);
+        daten = drehzahlen.daten;
 
         for (const [feld, wert] of Object.entries(daten)) {
             if (wert === null || wert === undefined) {
@@ -1019,19 +1086,10 @@ class Faikout extends utils.Adapter {
             const def = felder.beschreibe(feld, wert);
             const stateId = `${id}.${def.kanal}.${felder.objektId(feld)}`;
 
-            // Ein gebrochener Luefterwert ist sicher Hz - auch ohne Discovery.
-            const ausWert = felder.einheitAusWert(feld, wert);
-            if (ausWert && g.angelegt.has(stateId)) {
-                await this.einheitSetzen(id, geraetName, feld, ausWert, 'value');
-            }
-
             if (!g.angelegt.has(stateId)) {
-                const einheit = ausWert || (await this.einheitFuer(id, feld, def, stateId));
+                const einheit = def.einheiten ? (this.einheiten.get(id) || {})[feld] || def.unit : def.unit;
                 await this.objektAnlegen(id, def, feld, stateId, einheit);
                 g.angelegt.add(stateId);
-                if (ausWert) {
-                    await this.einheitSetzen(id, geraetName, feld, ausWert, 'value');
-                }
             }
             await this.wertSchreiben(stateId, felder.umrechnen(def, wert));
             // up/online: die Begleiter unreachable (= !up) und acUnreachable (= !(up && online)) fuer
@@ -1045,7 +1103,8 @@ class Faikout extends utils.Adapter {
 
         await this.zaehlerVerarbeiten(id, g, daten);
         if (this.verbund) {
-            this.verbund.melden(id, verdichterHz === null ? daten : { ...daten, compHz: verdichterHz });
+            // Vergleich der Verdichter: immer in Hz, die Module koennen verschieden eingestellt sein
+            this.verbund.melden(id, drehzahlen.compHz === undefined ? daten : { ...daten, comp: drehzahlen.compHz });
         }
         await this.wlanStufeAktualisieren(id, g, daten);
         if (this.effizienz) {
@@ -1440,7 +1499,7 @@ class Faikout extends utils.Adapter {
      */
     async objektUmziehen(alt, geraetId, def, feld) {
         const neuId = `${geraetId}.${def.kanal}.${felder.objektId(feld)}`;
-        await this.objektAnlegen(geraetId, def, feld, neuId, await this.einheitFuer(geraetId, feld, def, neuId));
+        await this.objektAnlegen(geraetId, def, feld, neuId, def.unit);
         const wert = await this.getForeignStateAsync(alt._id);
         if (wert && wert.val !== null && wert.val !== undefined) {
             await this.setState(neuId, { val: wert.val, ack: true });

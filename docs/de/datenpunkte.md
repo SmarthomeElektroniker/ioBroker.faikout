@@ -44,7 +44,7 @@ Vorhanden, wenn: das Modul den Wert mindestens einmal meldet. Welche eine Anlage
 
 ## Messwerte (`status`)
 
-Vorhanden, wenn: das Modul den Wert mindestens einmal meldet. `comp` und `fanfreq` kommen ab Werk in Hz, mit den Moduleinstellungen `ha.comprpm` / `ha.fanrpm` in 1/min; die Einheit des Objekts folgt dem. Neuere Firmware meldet `compfreq` statt `comp`; der Adapter führt `comp` dann daraus weiter (bei neuen Geräten in Hz).
+Vorhanden, wenn: das Modul den Wert mindestens einmal meldet. `comp` und `fanfreq` kommen ab Werk in Hz, mit den Moduleinstellungen `ha.comprpm` / `ha.fanrpm` in 1/min; die Einheit wird beim Anlegen festgelegt und bleibt, Werte in der anderen Einheit werden umgerechnet. Neuere Firmware meldet `compfreq` statt `comp`; der Adapter führt `comp` dann daraus weiter (bei neuen Geräten in Hz).
 
 | Datenpunkt | Bedeutung | Typ | Einheit | Zugriff |
 | --- | --- | --- | --- | --- |
