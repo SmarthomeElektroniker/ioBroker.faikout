@@ -142,8 +142,8 @@ the dot, e.g. `haenable`, `nohumidity`). These are the relevant ones:
 |---|---|---|
 | **MQTT host** (Basic) | `<ioBroker IP>:<port>` | Connects the module to the adapter's broker. |
 | `ha.enable` ("Home Assistant") | on (recommended) | With it on, the module publishes its readings in clear text (`state/<name>`). With it off, `state/<name>` carries diagnostics only — the adapter then reads temperatures, mode and energy from the native status message (`state/<name>/status`) instead and logs a note. Off is usable, but the setpoint range and step (from the Home Assistant discovery) and the rpm unit for compressor and fan are missing then; on is recommended for the complete set of values. |
-| `ha.fanrpm` | on (recommended) | Fan speed `status.fanfreq` in rpm instead of Hz (default: Hz, one decimal). The adapter detects the unit itself (from the module's Home Assistant discovery) and sets it on the state; rpm is just more precise. |
-| `ha.comprpm` | on (recommended) | Compressor speed in rpm instead of Hz (default: Hz). Detected automatically as well. Newer module firmware reports it as `compfreq` instead of `comp`: `status.compfreq` shows the reported value, and the adapter keeps `status.comp` up to date from it – in the unit that data point already has, in Hz on new devices. |
+| `ha.fanrpm` | on (recommended) | Fan speed `status.fanfreq` in rpm instead of Hz (default: Hz, one decimal). The adapter detects the unit itself (from the module's Home Assistant discovery) and sets it when it creates the state. **The state then keeps its unit:** when you change the module setting later, the values are converted. To switch the state, change its unit (`Hz` or `rpm`) in the object settings and restart the instance. |
+| `ha.comprpm` | on (recommended) | Compressor speed in rpm instead of Hz (default: Hz). Detected and converted in the same way. Newer module firmware reports it as `compfreq` instead of `comp`: the adapter keeps `status.comp` up to date from it – in the unit that data point already has, in Hz on new devices. |
 | `ha.switches` | on | Adds `autoe` (main switch of the module's own automation) to the readings. |
 | `no.hvacaction` | **off** (default is on) | Adds `action` — what the unit is actually doing (heating, cooling, idle …). |
 | `no.humidity` | off (default) | Humidity `hum`. Only switch it on if the unit has no humidity sensor. |
@@ -320,8 +320,14 @@ guide exists in [English](docs/en/README.md) and [German](docs/de/README.md).
 	### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
-- Fixed: without `ha.enable` in the module, compressor and fan speed were shown 60 times too low when the module had
-  reported them in rpm before (44 Hz appeared as 44 rpm). The values now go on in the unit of the state.
+- Fixed: compressor and fan speed could be read in the wrong unit (Hz or rpm, off by a factor of 60). Newer module
+  firmware writes its Home Assistant discovery in another form, so the adapter missed the unit; without `ha.enable`
+  44 Hz could appear as 44 rpm. The unit is now read from all known forms. (#26)
+- Compressor and fan speed: **the state keeps its unit.** When the unit of the module changes (`ha.comprpm`,
+  `ha.fanrpm`, `ha.enable`, firmware update, another module), the adapter converts the values, so history and scripts
+  see no jump. One log line tells when values are converted or when a unit had to be assumed. (#26)
+- Fan speeds learned with a wrong unit (impossible values such as 10 or 45,000 rpm) are discarded at the start and
+  learned again.
 
 ### 1.4.0 (2026-12-26)
 - Fixed: while heating, **defrosting** was reported by mistake whenever the compressor started again after a pause
