@@ -319,6 +319,10 @@ guide exists in [English](docs/en/README.md) and [German](docs/de/README.md).
 	Placeholder for the next version (at the beginning of the line):
 	### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- Fixed: without `ha.enable` in the module, compressor and fan speed were shown 60 times too low when the module had
+  reported them in rpm before (44 Hz appeared as 44 rpm). The values now go on in the unit of the state.
+
 ### 1.4.0 (2026-12-26)
 - Fixed: while heating, **defrosting** was reported by mistake whenever the compressor started again after a pause
   (`efficiency.defrosting`, `defrost.*`). The estimate now needs a refrigerant temperature at the indoor unit
